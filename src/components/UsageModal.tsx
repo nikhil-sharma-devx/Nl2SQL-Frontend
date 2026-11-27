@@ -46,6 +46,10 @@ export default function UsageModal({ open, onClose }: Props) {
 
   if (!open) return null;
 
+  // Daily AI-query allowance (resets at midnight UTC); absent = unlimited.
+  const dailyLimit: number | null | undefined = data?.daily_limit;
+  const usedToday: number = data?.queries_today ?? 0;
+
   const stats = [
     {
       label: 'Queries run',
@@ -108,6 +112,39 @@ export default function UsageModal({ open, onClose }: Props) {
             <X className="h-4 w-4" />
           </button>
         </div>
+        {data && (
+          <div className="border-b border-border px-6 py-3 text-sm">
+            {dailyLimit ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Today&apos;s queries</span>
+                  <span className="tabular-nums text-foreground">
+                    {fmt(usedToday)} of {fmt(dailyLimit)}
+                  </span>
+                </div>
+                <div
+                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+                  role="progressbar"
+                  aria-label="Daily queries used"
+                  aria-valuemin={0}
+                  aria-valuemax={dailyLimit}
+                  aria-valuenow={usedToday}
+                >
+                  <div
+                    className={usedToday >= dailyLimit ? 'h-full bg-destructive-text' : 'h-full bg-primary'}
+                    style={{ width: `${Math.min(100, (usedToday / dailyLimit) * 100)}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">Resets at midnight UTC.</p>
+              </>
+            ) : (
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Today&apos;s queries</span>
+                <span className="tabular-nums text-foreground">{fmt(usedToday)} · no daily limit</span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Period selector */}
         <div className="flex gap-1.5 px-6 pt-4">

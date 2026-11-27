@@ -7,15 +7,19 @@
  *    one (the backend enforces this too). Connection secrets are never shown.
  *  - Requests: deactivated accounts asking to be reactivated. Any admin can
  *    approve (reactivates the account) or reject; the user is emailed.
+ *  - Audit log: every admin change (who, what, to whom, when).
+ * A user's daily AI-query limit is set from their detail view.
  */
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Database, Inbox, MessageSquare, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Database, Gauge, History, Inbox, MessageSquare, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
 import {
   adminDeleteChat,
   adminDeleteConnection,
   adminDeleteWorkspace,
   adminDecideReactivation,
+  adminListAudit,
+  adminSetDailyLimit,
   adminGetChat,
   adminGetUser,
   adminGrantAdmin,
@@ -118,9 +122,10 @@ const AdminPage = () => {
   const pending = pendingQ.data?.pending ?? 0;
   return (
     <Tabs value={tab} onValueChange={setTab} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <TabsList className="max-w-sm">
+      <TabsList className="max-w-lg">
         <TabsTrigger value="users">Users</TabsTrigger>
         <TabsTrigger value="admins">Admins</TabsTrigger>
+        <TabsTrigger value="audit">Audit log</TabsTrigger>
         <TabsTrigger value="requests" aria-label={pending ? `Requests, ${pending} pending` : 'Requests'}>
           Requests
           {pending > 0 && (
@@ -136,6 +141,9 @@ const AdminPage = () => {
       </TabsContent>
       <TabsContent value="requests">
         <RequestsTab />
+      </TabsContent>
+      <TabsContent value="audit">
+        <AuditTab />
       </TabsContent>
     </Tabs>
   );
@@ -216,6 +224,179 @@ function UsersTab() {
         )}
       </main>
     </div>
+  );
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  owner_claimed: 'Claimed owner',
+  admin_granted: 'Made admin',
+  admin_revoked: 'Removed admin',
+  user_deactivated: 'Deactivated account',
+  user_reactivated: 'Reactivated account',
+  reactivation_approved: 'Approved reactivation',
+  reactivation_rejected: 'Rejected reactivation',
+  chat_deleted: 'Deleted chat',
+  connection_deleted: 'Deleted connection',
+  workspace_deleted: 'Deleted team',
+  query_limit_changed: 'Changed daily limit',
+};
+
+const limitText = (v: unknown) => (v === null || v === undefined ? 'default' : v === 0 ? 'unlimited' : String(v));
+
+function AuditTab() {
+  const [action, setAction] = useState('');
+  const PAGE = 50;
+  // Page by offset (the API caps one page at 200), appending older events.
+  const auditQ = useInfiniteQuery({
+    queryKey: ['admin-audit', action],
+    queryFn: ({ pageParam }) => adminListAudit(action || undefined, PAGE, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.items.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+  });
+  const items = auditQ.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = auditQ.data?.pages[0]?.total ?? 0;
+  const actions = auditQ.data?.pages[0]?.actions ?? [];
+
+  return (
+    <div className="flex max-w-4xl flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Audit log</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Every change an admin made, newest first. Viewing someone&apos;s data isn&apos;t recorded.
+          </p>
+        </div>
+        <select
+          value={action}
+          onChange={(e) => setAction(e.target.value)}
+          aria-label="Filter by action"
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          <option value="">All actions</option>
+          {actions.map((a) => (
+            <option key={a} value={a}>
+              {ACTION_LABELS[a] ?? a}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {auditQ.isLoading ? (
+        <Skeleton className="h-40" />
+      ) : items.length === 0 ? (
+        <EmptyState icon={History} title="Nothing recorded yet" description="Admin changes will appear here." />
+      ) : (
+        <>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            {items.map((e) => {
+              const details = (e.details ?? {}) as Record<string, unknown>;
+              return (
+                <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                  <span className="w-40 shrink-0 text-xs tabular-nums text-muted-foreground">{fmt(e.created_at)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-foreground">{e.actor_email}</span>{' '}
+                    <span className="text-muted-foreground">{(ACTION_LABELS[e.action] ?? e.action).toLowerCase()}</span>{' '}
+                    {e.target_label ? (
+                      <span className="text-foreground">{e.target_label}</span>
+                    ) : e.target_id ? (
+                      <span className="font-mono text-xs text-muted-foreground">{e.target_id}</span>
+                    ) : null}
+                    {e.action === 'query_limit_changed' && (
+                      <span className="text-muted-foreground">
+                        {' '}({limitText(details.from)} → {limitText(details.to)})
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {auditQ.hasNextPage && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              disabled={auditQ.isFetchingNextPage}
+              onClick={() => void auditQ.fetchNextPage()}
+            >
+              Show more ({total - items.length} older)
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Set a user's daily AI-query limit: a number, unlimited (0), or the platform default. */
+function DailyLimitControl({ userId, current, isAdmin }: { userId: string; current: number | null; isAdmin: boolean }) {
+  const qc = useQueryClient();
+  const [value, setValue] = useState(current === null ? '' : String(current));
+  useEffect(() => setValue(current === null ? '' : String(current)), [current]);
+  const save = useMutation({
+    mutationFn: (limit: number | null) => adminSetDailyLimit(userId, limit),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['admin-user', userId] });
+      qc.invalidateQueries({ queryKey: ['admin-users'] });
+      qc.invalidateQueries({ queryKey: ['admin-audit'] });
+      toast({
+        title:
+          r.daily_query_limit === null
+            ? 'Daily limit reset to the platform default'
+            : r.daily_query_limit === 0
+              ? 'Daily limit removed (unlimited)'
+              : `Daily limit set to ${r.daily_query_limit} queries`,
+        variant: 'success',
+      });
+    },
+    onError: (err) => toast({ title: handleApiError(err), variant: 'error' }),
+  });
+  const parsed = value.trim() === '' ? null : Number(value);
+  const invalid = parsed !== null && (!Number.isInteger(parsed) || parsed < 0 || parsed > 100000);
+
+  return (
+    <section aria-labelledby="admin-limit" className="flex flex-col gap-2">
+      <h3 id="admin-limit" className="flex items-center gap-2 text-sm font-semibold">
+        <Gauge className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Daily query limit
+      </h3>
+      {isAdmin && (
+        <p className="text-sm text-muted-foreground">Admins are never limited; this applies if they stop being one.</p>
+      )}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!invalid) save.mutate(parsed);
+        }}
+      >
+        <Input
+          type="number"
+          min={0}
+          max={100000}
+          inputMode="numeric"
+          aria-label="Queries per day"
+          placeholder="Platform default"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="w-40"
+          aria-invalid={invalid || undefined}
+        />
+        <Button type="submit" size="sm" variant="outline" disabled={invalid || save.isPending}>
+          Save
+        </Button>
+        {current !== null && (
+          <Button type="button" size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>
+            Use default
+          </Button>
+        )}
+      </form>
+      <p className="text-xs text-muted-foreground">
+        AI queries per day (resets at midnight UTC). 0 = unlimited; empty = platform default.
+      </p>
+    </section>
   );
 }
 
@@ -520,6 +701,8 @@ function UserDetail({ userId }: { userId: string }) {
               )}
         </div>
       </header>
+
+      <DailyLimitControl userId={d.user.id} current={d.user.daily_query_limit ?? null} isAdmin={d.user.is_admin} />
 
       <section aria-labelledby="admin-chats" className="flex flex-col gap-3">
         <h3 id="admin-chats" className="text-sm font-semibold">
