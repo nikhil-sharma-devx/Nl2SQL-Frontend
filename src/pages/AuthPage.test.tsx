@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AuthPage from './AuthPage';
 import { ThemeProvider } from '../context/ThemeContext';
@@ -16,6 +17,8 @@ const api = vi.hoisted(() => ({
   forgotPassword: vi.fn(),
   resetPassword: vi.fn(),
   parseApiError: vi.fn(),
+  reactivationTokenFrom: vi.fn(),
+  requestReactivation: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
@@ -59,6 +62,43 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('AuthPage', () => {
+  it('lets a deactivated account send a reactivation request instead of signing in', async () => {
+    const err = new Error('deactivated');
+    auth.login.mockRejectedValue(err);
+    api.parseApiError.mockReturnValue({ status: 403, code: 'ACCOUNT_DEACTIVATED', message: 'deactivated' });
+    api.reactivationTokenFrom.mockReturnValue('react-token');
+    api.requestReactivation.mockResolvedValue({ message: 'Request sent. An admin will review it.' });
+    const { container } = renderPage();
+    await fillCredentials(container, 'off@example.com', 'password123');
+    await submit(form(container));
+
+    await waitFor(() => expect(getByText(container, 'Send request to admin', 'button')).toBeInTheDocument());
+    expect(queryByText(container, 'Home route')).toBeNull();
+    const note = $<HTMLTextAreaElement>(container, '#reactivation-note')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Back from leave');
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    click(getByText(container, 'Send request to admin', 'button'));
+
+    await waitFor(() => expect(getByText(container, 'Request sent. An admin will review it.')).toBeInTheDocument());
+    expect(api.requestReactivation).toHaveBeenCalledWith('react-token', 'Back from leave');
+  });
+
+  it('tells a deactivated account its request is already pending', async () => {
+    auth.login.mockRejectedValue(new Error('pending'));
+    api.parseApiError.mockReturnValue({ status: 403, code: 'REACTIVATION_PENDING', message: 'pending' });
+    api.reactivationTokenFrom.mockReturnValue(null);
+    const { container } = renderPage();
+    await fillCredentials(container, 'off@example.com', 'password123');
+    await submit(form(container));
+
+    await waitFor(() =>
+      expect(container.querySelector('[role="status"]')?.textContent).toMatch(/waiting for an admin/),
+    );
+    expect(queryByText(container, 'Send request to admin', 'button')).toBeNull();
+  });
+
   it('renders the sign-in form by default', () => {
     const { container } = renderPage();
     expect(heading(container)).toBe('Sign in to Vectrix');

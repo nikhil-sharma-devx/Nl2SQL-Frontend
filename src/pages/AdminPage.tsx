@@ -1,21 +1,32 @@
 /**
  * AdminPage — platform admins only (route-guarded; every API call is
- * require_admin on the backend). Lists every account; for a selected user
- * shows their chats (readable in full), connections and teams, with delete
- * and deactivate controls. Connection secrets are never shown.
+ * require_admin on the backend). Two tabs:
+ *  - Users: every account; for a selected user shows their chats (readable in
+ *    full), connections and teams, with delete / deactivate / admin controls.
+ *  - Admins: who is an admin. Any admin can add one; only the owner can remove
+ *    one (the backend enforces this too). Connection secrets are never shown.
+ *  - Requests: deactivated accounts asking to be reactivated. Any admin can
+ *    approve (reactivates the account) or reject; the user is emailed.
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Database, MessageSquare, Search, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Database, Inbox, MessageSquare, Search, ShieldCheck, Trash2, Users } from 'lucide-react';
 import {
   adminDeleteChat,
   adminDeleteConnection,
   adminDeleteWorkspace,
+  adminDecideReactivation,
   adminGetChat,
   adminGetUser,
+  adminGrantAdmin,
+  adminListAdmins,
+  adminListReactivationRequests,
   adminListUsers,
+  adminRevokeAdmin,
   adminSetUserActive,
+  handleApiError,
   type AdminUser,
+  type ReactivationStatusFilter,
 } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -24,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { toast } from '@/components/ui/toast';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
 const fmt = (iso: string) =>
@@ -35,11 +47,13 @@ function ConfirmButton({
   confirmLabel,
   onConfirm,
   disabled,
+  icon: Icon = Trash2,
 }: {
   label: string;
   confirmLabel: string;
   onConfirm: () => void;
   disabled?: boolean;
+  icon?: typeof Trash2;
 }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -53,12 +67,81 @@ function ConfirmButton({
     </Button>
   ) : (
     <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setArmed(true)}>
-      <Trash2 /> {label}
+      <Icon /> {label}
     </Button>
   );
 }
 
+/** Owner / Admin badge for an account row. */
+function RoleBadge({ isOwner, isAdmin }: { isOwner: boolean; isAdmin: boolean }) {
+  if (isOwner) return <Badge>Owner</Badge>;
+  if (isAdmin) return <Badge variant="secondary">Admin</Badge>;
+  return null;
+}
+
+/** Admin mutations shared by the Users detail and the Admins tab. */
+function useAdminMutations() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['admin-admins'] });
+    qc.invalidateQueries({ queryKey: ['admin-users'] });
+    qc.invalidateQueries({ queryKey: ['admin-user'] });
+  };
+  const onError = (err: unknown) => toast({ title: handleApiError(err), variant: 'error' });
+  const grant = useMutation({
+    mutationFn: (userId: string) => adminGrantAdmin(userId),
+    onSuccess: (a) => {
+      refresh();
+      toast({ title: `${a.email} is now an admin`, variant: 'success' });
+    },
+    onError,
+  });
+  const revoke = useMutation({
+    mutationFn: (userId: string) => adminRevokeAdmin(userId),
+    onSuccess: () => {
+      refresh();
+      toast({ title: 'Admin access removed', variant: 'success' });
+    },
+    onError,
+  });
+  return { grant, revoke };
+}
+
 const AdminPage = () => {
+  const [tab, setTab] = useState('users');
+  // Pending count for the tab label; refreshed every minute so new requests show up.
+  const pendingQ = useQuery({
+    queryKey: ['admin-reactivation', 'pending'],
+    queryFn: () => adminListReactivationRequests('pending'),
+    refetchInterval: 60_000,
+  });
+  const pending = pendingQ.data?.pending ?? 0;
+  return (
+    <Tabs value={tab} onValueChange={setTab} className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <TabsList className="max-w-sm">
+        <TabsTrigger value="users">Users</TabsTrigger>
+        <TabsTrigger value="admins">Admins</TabsTrigger>
+        <TabsTrigger value="requests" aria-label={pending ? `Requests, ${pending} pending` : 'Requests'}>
+          Requests
+          {pending > 0 && (
+            <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 text-[11px] tabular-nums text-primary">{pending}</span>
+          )}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="users">
+        <UsersTab />
+      </TabsContent>
+      <TabsContent value="admins">
+        <AdminsTab />
+      </TabsContent>
+      <TabsContent value="requests">
+        <RequestsTab />
+      </TabsContent>
+    </Tabs>
+  );
+};
+
+function UsersTab() {
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -72,7 +155,7 @@ const AdminPage = () => {
   const users = usersQ.data?.items ?? [];
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="grid w-full gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
       <aside className="flex min-w-0 flex-col gap-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -107,6 +190,7 @@ const AdminPage = () => {
                     {u.full_name && <p className="truncate text-xs text-muted-foreground">{u.email}</p>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
+                    <RoleBadge isOwner={u.is_owner} isAdmin={u.is_admin} />
                     {!u.is_active && <Badge variant="destructive">Inactive</Badge>}
                     {!u.is_verified && <Badge variant="warning">Unverified</Badge>}
                     <span className="text-xs tabular-nums text-muted-foreground" title="Chats">
@@ -133,13 +217,228 @@ const AdminPage = () => {
       </main>
     </div>
   );
-};
+}
+
+const STATUS_FILTERS: { value: ReactivationStatusFilter; label: string }[] = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'all', label: 'All' },
+];
+
+function RequestsTab() {
+  const qc = useQueryClient();
+  const [filter, setFilter] = useState<ReactivationStatusFilter>('pending');
+  const listQ = useQuery({
+    queryKey: ['admin-reactivation', filter],
+    queryFn: () => adminListReactivationRequests(filter),
+  });
+  const decide = useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) => adminDecideReactivation(id, approve),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['admin-reactivation'] });
+      qc.invalidateQueries({ queryKey: ['admin-users'] });
+      qc.invalidateQueries({ queryKey: ['admin-user', r.user_id] });
+      toast({
+        title: r.status === 'approved' ? `${r.email} reactivated` : `Request from ${r.email} rejected`,
+        description: 'They were emailed the decision.',
+        variant: 'success',
+      });
+    },
+    onError: (err) => toast({ title: handleApiError(err), variant: 'error' }),
+  });
+  const items = listQ.data?.items ?? [];
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Reactivation requests</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Deactivated accounts that signed in and asked to be reactivated. Approving reactivates the account.
+          </p>
+        </div>
+        <div className="flex gap-1" role="group" aria-label="Filter requests">
+          {STATUS_FILTERS.map((f) => (
+            <Button
+              key={f.value}
+              size="sm"
+              variant={filter === f.value ? 'secondary' : 'ghost'}
+              aria-pressed={filter === f.value}
+              onClick={() => setFilter(f.value)}
+            >
+              {f.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {listQ.isLoading ? (
+        <Skeleton className="h-40" />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={Inbox}
+          title={filter === 'pending' ? 'No pending requests' : 'No requests yet'}
+          description="When a deactivated account signs in and asks to be reactivated, it shows up here."
+        />
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {items.map((r) => (
+            <li key={r.id} className="flex flex-col gap-2 px-4 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm text-foreground">{r.full_name || r.email}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {r.full_name ? `${r.email} · ` : ''}asked {fmt(r.created_at)}
+                  </p>
+                </div>
+                {r.status === 'pending' ? (
+                  <div className="flex shrink-0 gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: r.id, approve: false })}
+                    >
+                      Reject
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: r.id, approve: true })}
+                    >
+                      Approve
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge variant={r.status === 'approved' ? 'success' : 'secondary'}>
+                      {r.status === 'approved' ? 'Approved' : 'Rejected'}
+                    </Badge>
+                    {r.decided_at && (
+                      <span className="text-xs text-muted-foreground">
+                        {r.decided_by_email ? `by ${r.decided_by_email} · ` : ''}
+                        {fmt(r.decided_at)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {r.message && (
+                <p className="whitespace-pre-wrap rounded-md bg-muted px-3 py-2 text-sm text-foreground/90">{r.message}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function AdminsTab() {
+  const { user: me } = useAuth();
+  const { grant, revoke } = useAdminMutations();
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(query.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
+  const adminsQ = useQuery({ queryKey: ['admin-admins'], queryFn: adminListAdmins });
+  const searchQ = useQuery({
+    queryKey: ['admin-users', debounced, 'candidates'],
+    queryFn: () => adminListUsers(debounced, 8),
+    enabled: debounced.length > 0,
+  });
+  const candidates = (searchQ.data?.items ?? []).filter((u) => !u.is_admin);
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-8">
+      <section aria-labelledby="admins-list" className="flex flex-col gap-3">
+        <div>
+          <h2 id="admins-list" className="text-sm font-semibold">Admins</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Admins can open this page and add other admins. Only the owner can remove an admin.
+          </p>
+        </div>
+        {adminsQ.isLoading ? (
+          <Skeleton className="h-32" />
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            {(adminsQ.data ?? []).map((a) => (
+              <li key={a.id} className="flex items-center gap-3 px-4 py-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-foreground">
+                    {a.full_name || a.email}
+                    {a.id === me?.id && <span className="text-muted-foreground"> (you)</span>}
+                  </p>
+                  {a.full_name && <p className="truncate text-xs text-muted-foreground">{a.email}</p>}
+                </div>
+                <RoleBadge isOwner={a.is_owner} isAdmin />
+                {!a.is_active && <Badge variant="destructive">Inactive</Badge>}
+                {me?.is_owner && !a.is_owner && (
+                  <ConfirmButton
+                    label="Remove"
+                    confirmLabel="Confirm remove admin"
+                    disabled={revoke.isPending}
+                    onConfirm={() => revoke.mutate(a.id)}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="admins-add" className="flex flex-col gap-3">
+        <h2 id="admins-add" className="text-sm font-semibold">Add an admin</h2>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search accounts to make admin"
+            className="pl-8"
+            placeholder="Search accounts by name or email"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        {debounced &&
+          (searchQ.isLoading ? (
+            <Skeleton className="h-20" />
+          ) : candidates.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No matching accounts that aren't already admins.</p>
+          ) : (
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+              {candidates.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-foreground">{u.full_name || u.email}</p>
+                    {u.full_name && <p className="truncate text-xs text-muted-foreground">{u.email}</p>}
+                  </div>
+                  {!u.is_active ? (
+                    <Badge variant="destructive">Inactive</Badge>
+                  ) : !u.is_verified ? (
+                    <Badge variant="warning">Unverified</Badge>
+                  ) : (
+                    <Button size="sm" variant="outline" disabled={grant.isPending} onClick={() => grant.mutate(u.id)}>
+                      Make admin
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ))}
+      </section>
+    </div>
+  );
+}
 
 function UserDetail({ userId }: { userId: string }) {
   const qc = useQueryClient();
   const { user: me } = useAuth();
   const [openChat, setOpenChat] = useState<string | null>(null);
   const detailQ = useQuery({ queryKey: ['admin-user', userId], queryFn: () => adminGetUser(userId) });
+  const { grant, revoke } = useAdminMutations();
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['admin-user', userId] });
@@ -151,6 +450,7 @@ function UserDetail({ userId }: { userId: string }) {
       refresh();
       toast({ title: u.is_active ? `${u.email} reactivated` : `${u.email} deactivated and signed out`, variant: 'success' });
     },
+    onError: (err) => toast({ title: handleApiError(err), variant: 'error' }),
   });
   const deleteConnection = useMutation({
     mutationFn: (cid: string) => adminDeleteConnection(userId, cid),
@@ -172,6 +472,8 @@ function UserDetail({ userId }: { userId: string }) {
   if (!d) return null;
   if (openChat) return <ChatView userId={userId} sessionId={openChat} onBack={() => setOpenChat(null)} />;
   const isSelf = me?.id === d.user.id;
+  // Deactivating an admin takes their access away, so it's owner-only (like removing admin).
+  const canDeactivate = !isSelf && (!d.user.is_admin || Boolean(me?.is_owner && !d.user.is_owner));
 
   return (
     <div className="flex flex-col gap-8">
@@ -182,23 +484,41 @@ function UserDetail({ userId }: { userId: string }) {
             {d.user.email} · {d.user.auth_provider} sign-in · joined {fmt(d.user.created_at)}
           </p>
           <div className="mt-2 flex gap-1.5">
+            <RoleBadge isOwner={d.user.is_owner} isAdmin={d.user.is_admin} />
             <Badge variant={d.user.is_active ? 'success' : 'destructive'}>{d.user.is_active ? 'Active' : 'Inactive'}</Badge>
             {!d.user.is_verified && <Badge variant="warning">Unverified</Badge>}
           </div>
         </div>
-        {!isSelf &&
-          (d.user.is_active ? (
-            <ConfirmButton
-              label="Deactivate"
-              confirmLabel="Confirm: sign out & block"
-              disabled={setActive.isPending}
-              onConfirm={() => setActive.mutate(false)}
-            />
-          ) : (
-            <Button size="sm" variant="outline" disabled={setActive.isPending} onClick={() => setActive.mutate(true)}>
-              Reactivate
+        <div className="flex flex-wrap items-center gap-2">
+          {!d.user.is_admin && d.user.is_active && d.user.is_verified && (
+            <Button size="sm" variant="outline" disabled={grant.isPending} onClick={() => grant.mutate(d.user.id)}>
+              <ShieldCheck /> Make admin
             </Button>
-          ))}
+          )}
+          {d.user.is_admin && !d.user.is_owner && me?.is_owner && (
+            <ConfirmButton
+              label="Remove admin"
+              confirmLabel="Confirm remove admin"
+              icon={ShieldCheck}
+              disabled={revoke.isPending}
+              onConfirm={() => revoke.mutate(d.user.id)}
+            />
+          )}
+          {d.user.is_active
+            ? canDeactivate && (
+                <ConfirmButton
+                  label="Deactivate"
+                  confirmLabel="Confirm: sign out & block"
+                  disabled={setActive.isPending}
+                  onConfirm={() => setActive.mutate(false)}
+                />
+              )
+            : !isSelf && (
+                <Button size="sm" variant="outline" disabled={setActive.isPending} onClick={() => setActive.mutate(true)}>
+                  Reactivate
+                </Button>
+              )}
+        </div>
       </header>
 
       <section aria-labelledby="admin-chats" className="flex flex-col gap-3">

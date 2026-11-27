@@ -37,7 +37,10 @@ export interface AuthUser {
   full_name: string | null;
   auth_provider: string;
   created_at: string;
+  /** users.is_admin — may open /admin and make other accounts admins. */
   is_admin: boolean;
+  /** users.is_owner — the single account that may also remove admins. */
+  is_owner: boolean;
 }
 
 interface AuthContextValue {
@@ -53,6 +56,8 @@ interface AuthContextValue {
   resendOTP: (email: string) => Promise<void>;
   googleLogin: (credential: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Re-read the signed-in user from /auth/me (e.g. after admin status changes). */
+  refreshUser: () => Promise<void>;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -272,6 +277,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear();
   }, [setToken]);
 
+  const refreshUser = useCallback(async () => {
+    const { data } = await apiClient.get<AuthUser>('/auth/me');
+    setUser(data);
+  }, []);
+
   // ── Value ─────────────────────────────────────────────────────────────────
 
   const value = useMemo<AuthContextValue>(() => ({
@@ -286,7 +296,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     resendOTP,
     googleLogin,
     logout,
-  }), [user, token, isLoading, isBootstrapping, login, register, verifyOTP, resendOTP, googleLogin, logout]);
+    refreshUser,
+  }), [user, token, isLoading, isBootstrapping, login, register, verifyOTP, resendOTP, googleLogin, logout, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

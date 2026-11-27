@@ -30,6 +30,7 @@ import {
   MoreHorizontal,
   Users,
   ShieldCheck,
+  KeyRound,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useHealthCheck } from '@/hooks/useHealthCheck';
@@ -46,7 +47,7 @@ import BrandMark from './BrandMark';
 import PageTransition from '@/motion/PageTransition';
 import { useInvitations, useInvitationToasts } from '@/hooks/useInvitations';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { getNotificationPrefs, type SessionListResponse } from '../api/client';
+import { adminGetSetupStatus, getNotificationPrefs, type SessionListResponse } from '../api/client';
 import { setInAppNotificationsEnabled } from './ui/toast';
 
 /** A single session row as returned by the sessions list endpoint. */
@@ -54,7 +55,15 @@ type SessionSummary = SessionListResponse['sessions'][number];
 import { useAuth } from '../context/AuthContext';
 import { cn } from '@/lib/utils';
 
-type NavItem = { to: string; end: boolean; icon: typeof Home; label: string; adminOnly?: boolean };
+type NavItem = {
+  to: string;
+  end: boolean;
+  icon: typeof Home;
+  label: string;
+  adminOnly?: boolean;
+  /** Shown only while the one-time owner setup is pending (and to non-admins). */
+  setupOnly?: boolean;
+};
 
 // Primary: always visible — the day-to-day workspace.
 const primaryNavItems: NavItem[] = [
@@ -75,6 +84,7 @@ const secondaryNavItems: NavItem[] = [
   { to: '/team', end: false, icon: Users, label: 'Team' },
   { to: '/training', end: false, icon: BrainCircuit, label: 'Training', adminOnly: true },
   { to: '/admin', end: false, icon: ShieldCheck, label: 'Admin', adminOnly: true },
+  { to: '/setup-admin', end: false, icon: KeyRound, label: 'Set up admin', setupOnly: true },
   { to: '/help', end: false, icon: HelpCircle, label: 'Help' },
 ];
 
@@ -94,6 +104,7 @@ const pageMeta: Record<string, { title: string; subtitle: string }> = {
   '/training': { title: 'Model Training', subtitle: 'Fine-tune on your query history' },
   '/team': { title: 'Team', subtitle: 'Share connections, glossary and metrics with your team' },
   '/admin': { title: 'Admin', subtitle: 'Every account, chat and team on this workspace' },
+  '/setup-admin': { title: 'Set up admin', subtitle: 'Claim the owner account for Vectrix' },
   '/help': { title: 'Help', subtitle: 'Documentation, shortcuts & FAQ' },
 };
 
@@ -141,6 +152,14 @@ const Layout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  // Only non-admins can need the one-time owner setup; admins never ask.
+  const setupQ = useQuery({
+    queryKey: ['admin-setup'],
+    queryFn: adminGetSetupStatus,
+    enabled: Boolean(user) && !user?.is_admin,
+    staleTime: 5 * 60_000,
+  });
+  const setupPending = Boolean(setupQ.data?.needs_setup && setupQ.data.enabled) && !user?.is_admin;
   const { settings } = useSettings();
 
   useEffect(() => {
@@ -500,7 +519,9 @@ const Layout = () => {
                 )}
 
                 {(isIconMode || moreExpanded) &&
-                  secondaryNavItems.filter((item) => !item.adminOnly || user?.is_admin).map(({ to, end, icon: Icon, label }) => (
+                  secondaryNavItems
+                    .filter((item) => (item.adminOnly ? user?.is_admin : item.setupOnly ? setupPending : true))
+                    .map(({ to, end, icon: Icon, label }) => (
                     <NavLink
                       key={label}
                       to={to}

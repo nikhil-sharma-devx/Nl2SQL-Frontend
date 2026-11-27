@@ -12,11 +12,18 @@ import { GoogleLogin } from '@react-oauth/google';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { forgotPassword, parseApiError, resetPassword } from '../api/client';
-import { Eye, EyeOff, AlertCircle, CheckCircle2, RefreshCw, ArrowLeft, Timer } from 'lucide-react';
+import {
+  forgotPassword,
+  parseApiError,
+  reactivationTokenFrom,
+  requestReactivation,
+  resetPassword,
+} from '../api/client';
+import { Eye, EyeOff, AlertCircle, CheckCircle2, RefreshCw, ArrowLeft, Timer, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import BrandMark from '@/components/BrandMark';
 import ProductPreview from '@/features/auth/ProductPreview';
 import { cn } from '@/lib/utils';
@@ -94,9 +101,55 @@ const AuthPage = () => {
   const clearError = () => {
     setBanner(null);
     setShowPasswordHelp(false);
+    setDeactivated(null);
   };
   const [showPasswordHelp, setShowPasswordHelp] = useState(false);
   const reducedMotion = useReducedMotion();
+
+  // A deactivated account signed in with valid credentials: no session, but
+  // (unless a request is already waiting) a short-lived token to ask the
+  // admins for reactivation. 'sent' once the request went through.
+  const [deactivated, setDeactivated] = useState<
+    { state: 'can-request'; token: string } | { state: 'pending' } | { state: 'sent'; text: string } | null
+  >(null);
+  const [reactivationNote, setReactivationNote] = useState('');
+  const [reactivationError, setReactivationError] = useState<string | null>(null);
+  const [sendingRequest, setSendingRequest] = useState(false);
+
+  /** Switch to the deactivated-account panel if this sign-in error is one. */
+  const handleDeactivated = (err: unknown): boolean => {
+    const apiErr = parseApiError(err);
+    if (apiErr.code === 'REACTIVATION_PENDING') {
+      setBanner(null);
+      setDeactivated({ state: 'pending' });
+      return true;
+    }
+    const token = reactivationTokenFrom(apiErr);
+    if (token) {
+      setBanner(null);
+      setReactivationNote('');
+      setReactivationError(null);
+      setDeactivated({ state: 'can-request', token });
+      return true;
+    }
+    return false;
+  };
+
+  const sendReactivationRequest = async () => {
+    if (deactivated?.state !== 'can-request') return;
+    setSendingRequest(true);
+    setReactivationError(null);
+    try {
+      const res = await requestReactivation(deactivated.token, reactivationNote.trim() || undefined);
+      setDeactivated({ state: 'sent', text: res.message });
+    } catch (err: unknown) {
+      const apiErr = parseApiError(err, 'Could not send the request. Please try again.');
+      if (apiErr.status === 409) setDeactivated({ state: 'pending' });
+      else setReactivationError(apiErr.message);
+    } finally {
+      setSendingRequest(false);
+    }
+  };
 
   // Rate-limit cooldown (HTTP 429): shows why the user is blocked and a live
   // countdown from the server's retry_after, and disables only the blocked
@@ -181,6 +234,7 @@ const AuthPage = () => {
         clearError();
       }
     } catch (err: unknown) {
+      if (mode === 'login' && handleDeactivated(err)) return;
       const msg = showRequestError(err, 'submit', 'Something went wrong. Please try again.');
       // A Google sign-up has no password until they set one; the API answers
       // a generic 401 (no account enumeration), so offer both ways back in.
@@ -213,8 +267,8 @@ const AuthPage = () => {
     try {
       await googleLogin(credentialResponse.credential);
       navigate(redirectTo);
-    } catch {
-      setError('Google sign-in failed. Please try again.');
+    } catch (err: unknown) {
+      if (!handleDeactivated(err)) setError('Google sign-in failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -282,6 +336,63 @@ const AuthPage = () => {
                         <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
                       )}
                       <span>{banner.text}</span>
+                    </div>
+                  )}
+
+                  {deactivated && mode === 'login' && (
+                    <div className="mt-6 flex flex-col gap-3" aria-live="polite">
+                      {deactivated.state === 'sent' ? (
+                        <div
+                          role="status"
+                          className="flex items-start gap-2.5 rounded-lg border border-success-border bg-success-bg px-3 py-2.5 text-sm text-success-text"
+                        >
+                          <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+                          <span>{deactivated.text}</span>
+                        </div>
+                      ) : deactivated.state === 'pending' ? (
+                        <div
+                          role="status"
+                          className="flex items-start gap-2.5 rounded-lg border border-info-border bg-info-bg px-3 py-2.5 text-sm text-info-text"
+                        >
+                          <Clock size={16} className="mt-0.5 shrink-0" />
+                          <span>
+                            This account is deactivated. Your reactivation request is waiting for an admin, and
+                            you&apos;ll get an email when they decide.
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          <div
+                            role="alert"
+                            className="flex items-start gap-2.5 rounded-lg border border-warning-border bg-warning-bg px-3 py-2.5 text-sm text-warning-text"
+                          >
+                            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                            <span>
+                              This account is deactivated. Send a request and an admin will review it. You&apos;ll get
+                              an email with their decision.
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="reactivation-note">Message to the admin (optional)</Label>
+                            <Textarea
+                              id="reactivation-note"
+                              rows={3}
+                              maxLength={1000}
+                              value={reactivationNote}
+                              onChange={(e) => setReactivationNote(e.target.value)}
+                              placeholder="Why should your account be reactivated?"
+                            />
+                          </div>
+                          {reactivationError && (
+                            <p role="alert" className="text-sm text-destructive-text">
+                              {reactivationError}
+                            </p>
+                          )}
+                          <Button type="button" onClick={sendReactivationRequest} disabled={sendingRequest}>
+                            {sendingRequest ? 'Sending…' : 'Send request to admin'}
+                          </Button>
+                        </>
+                      )}
                     </div>
                   )}
 

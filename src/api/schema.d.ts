@@ -88,6 +88,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/reactivation-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A deactivated account asks the admins to reactivate it
+         * @description Public, but only usable with the short-lived token a deactivated
+         *     account receives after signing in with valid credentials.
+         */
+        post: operations["request_reactivation_api_v1_auth_reactivation_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -2707,6 +2728,110 @@ export interface paths {
         patch: operations["update_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary__entry_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether owner setup is pending */
+        get: operations["get_setup_status_api_v1_admin_setup_get"];
+        put?: never;
+        /** Claim the owner account with the server's setup token (once) */
+        post: operations["claim_owner_api_v1_admin_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every admin */
+        get: operations["list_admins_api_v1_admin_admins_get"];
+        put?: never;
+        /** Make an account an admin (any admin) */
+        post: operations["grant_admin_api_v1_admin_admins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/admins/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an account's admin access (owner only) */
+        delete: operations["revoke_admin_api_v1_admin_admins__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reactivation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deactivated accounts asking to be reactivated */
+        get: operations["list_reactivation_requests_api_v1_admin_reactivation_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reactivation-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve: reactivate the account */
+        post: operations["approve_reactivation_api_v1_admin_reactivation_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reactivation-requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject: the account stays deactivated */
+        post: operations["reject_reactivation_api_v1_admin_reactivation_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -2909,6 +3034,24 @@ export interface components {
             /** Confidence Reasons */
             confidence_reasons?: string[];
         };
+        /** AdminAccountList */
+        AdminAccountList: {
+            /** Items */
+            items: components["schemas"]["AdminAccountOut"][];
+        };
+        /** AdminAccountOut */
+        AdminAccountOut: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Is Active */
+            is_active: boolean;
+        };
         /** AdminChatMessageOut */
         AdminChatMessageOut: {
             /** Id */
@@ -2958,6 +3101,11 @@ export interface components {
             /** Messages */
             messages: components["schemas"]["AdminChatMessageOut"][];
         };
+        /** AdminGrantRequest */
+        AdminGrantRequest: {
+            /** User Id */
+            user_id: string;
+        };
         /** AdminSessionOut */
         AdminSessionOut: {
             /** Id */
@@ -2976,6 +3124,24 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** AdminSetupRequest */
+        AdminSetupRequest: {
+            /** Token */
+            token: string;
+        };
+        /** AdminSetupStatus */
+        AdminSetupStatus: {
+            /**
+             * Needs Setup
+             * @description true while no owner exists
+             */
+            needs_setup: boolean;
+            /**
+             * Enabled
+             * @description false when the server has no ADMIN_SETUP_TOKEN
+             */
+            enabled: boolean;
         };
         /** AdminUserDetailOut */
         AdminUserDetailOut: {
@@ -3012,6 +3178,10 @@ export interface components {
             is_verified: boolean;
             /** Auth Provider */
             auth_provider: string;
+            /** Is Admin */
+            is_admin: boolean;
+            /** Is Owner */
+            is_owner: boolean;
             /**
              * Created At
              * Format: date-time
@@ -4742,6 +4912,62 @@ export interface components {
              */
             enabled: boolean;
         };
+        /** ReactivationRequestAck */
+        ReactivationRequestAck: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string;
+        };
+        /** ReactivationRequestCreate */
+        ReactivationRequestCreate: {
+            /**
+             * Token
+             * @description From the ACCOUNT_DEACTIVATED sign-in error
+             */
+            token: string;
+            /** Message */
+            message?: string | null;
+        };
+        /** ReactivationRequestList */
+        ReactivationRequestList: {
+            /** Items */
+            items: components["schemas"]["ReactivationRequestOut"][];
+            /** Total */
+            total: number;
+            /**
+             * Pending
+             * @description pending count regardless of the status filter
+             */
+            pending: number;
+        };
+        /** ReactivationRequestOut */
+        ReactivationRequestOut: {
+            /** Id */
+            id: string;
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Message */
+            message: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By Email */
+            decided_by_email: string | null;
+        };
         /** ReadinessResponse */
         ReadinessResponse: {
             /** Status */
@@ -5631,6 +5857,11 @@ export interface components {
              * @default false
              */
             is_admin: boolean;
+            /**
+             * Is Owner
+             * @default false
+             */
+            is_owner: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -5947,6 +6178,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_reactivation_api_v1_auth_reactivation_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReactivationRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactivationRequestAck"];
                 };
             };
             /** @description Validation Error */
@@ -11420,6 +11684,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceGlossaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_setup_status_api_v1_admin_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSetupStatus"];
+                };
+            };
+        };
+    };
+    claim_owner_api_v1_admin_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admins_api_v1_admin_admins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountList"];
+                };
+            };
+        };
+    };
+    grant_admin_api_v1_admin_admins_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_admin_api_v1_admin_admins__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reactivation_requests_api_v1_admin_reactivation_requests_get: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected" | "all";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactivationRequestList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_reactivation_api_v1_admin_reactivation_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactivationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_reactivation_api_v1_admin_reactivation_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReactivationRequestOut"];
                 };
             };
             /** @description Validation Error */

@@ -21,6 +21,8 @@ export class ApiError extends Error {
   readonly status: number | null;
   readonly requestId: string | null;
   readonly retryAfter: number | null;
+  /** The envelope's optional `details` (e.g. `{ detail: string }`). */
+  readonly details: unknown;
 
   constructor(opts: {
     message: string;
@@ -28,6 +30,7 @@ export class ApiError extends Error {
     status?: number | null;
     requestId?: string | null;
     retryAfter?: number | null;
+    details?: unknown;
   }) {
     super(opts.message);
     this.name = 'ApiError';
@@ -35,6 +38,7 @@ export class ApiError extends Error {
     this.status = opts.status ?? null;
     this.requestId = opts.requestId ?? null;
     this.retryAfter = opts.retryAfter ?? null;
+    this.details = opts.details;
   }
 }
 
@@ -161,6 +165,11 @@ export type AdminUser = Schemas['AdminUserOut'];
 export type AdminUserList = Schemas['AdminUserList'];
 export type AdminUserDetail = Schemas['AdminUserDetailOut'];
 export type AdminChat = Schemas['AdminChatOut'];
+export type AdminAccount = Schemas['AdminAccountOut'];
+export type AdminSetupStatus = Schemas['AdminSetupStatus'];
+export type ReactivationRequest = Schemas['ReactivationRequestOut'];
+export type ReactivationRequestList = Schemas['ReactivationRequestList'];
+export type ReactivationStatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
 
 // Phase 3 RAG quality configuration (runtime-adjustable feature flags)
 export type RagConfig = Schemas['RagConfigResponse'];
@@ -303,6 +312,7 @@ const toApiError = (error: AxiosError<any>): ApiError => {
     requestId: data?.request_id ?? headers?.['x-request-id'] ?? null,
     retryAfter:
       data?.retry_after ?? (retryAfterHeader ? parseInt(retryAfterHeader, 10) : null),
+    details: data?.details,
   });
 };
 
@@ -733,6 +743,60 @@ export const adminDeleteConnection = async (userId: string, connectionId: string
 
 export const adminDeleteWorkspace = async (workspaceId: string): Promise<void> => {
   await apiClient.delete(`/admin/workspaces/${workspaceId}`);
+};
+
+/** Any signed-in user: whether the one-time owner setup is still pending. */
+export const adminGetSetupStatus = async (): Promise<AdminSetupStatus> =>
+  (await apiClient.get<AdminSetupStatus>('/admin/setup')).data;
+
+/** Any signed-in user: claim the owner account with the server's ADMIN_SETUP_TOKEN (once). */
+export const adminClaimOwner = async (token: string): Promise<AdminAccount> =>
+  (await apiClient.post<AdminAccount>('/admin/setup', { token })).data;
+
+export const adminListAdmins = async (): Promise<AdminAccount[]> =>
+  (await apiClient.get<Schemas['AdminAccountList']>('/admin/admins')).data.items;
+
+/** Any admin may make another account an admin. */
+export const adminGrantAdmin = async (userId: string): Promise<AdminAccount> =>
+  (await apiClient.post<AdminAccount>('/admin/admins', { user_id: userId })).data;
+
+/** Owner only. */
+export const adminRevokeAdmin = async (userId: string): Promise<void> => {
+  await apiClient.delete(`/admin/admins/${userId}`);
+};
+
+export const adminListReactivationRequests = async (
+  status: ReactivationStatusFilter = 'pending',
+): Promise<ReactivationRequestList> =>
+  (await apiClient.get<ReactivationRequestList>('/admin/reactivation-requests', { params: { status, limit: 200 } }))
+    .data;
+
+/** Approve reactivates the account; reject leaves it deactivated. The user is emailed either way. */
+export const adminDecideReactivation = async (requestId: string, approve: boolean): Promise<ReactivationRequest> =>
+  (
+    await apiClient.post<ReactivationRequest>(
+      `/admin/reactivation-requests/${requestId}/${approve ? 'approve' : 'reject'}`,
+    )
+  ).data;
+
+/**
+ * Deactivated account → ask the admins to reactivate it. `token` comes from the
+ * ACCOUNT_DEACTIVATED sign-in error (`details.detail`); no session needed.
+ */
+export const requestReactivation = async (token: string, message?: string): Promise<{ message: string }> =>
+  // Plain axios (like sign-in itself): the shared client's 401 handler would
+  // force a re-auth redirect and its global toast would duplicate the form's error.
+  (
+    await axios.post<{ message: string }>(`${apiClient.defaults.baseURL}/auth/reactivation-request`, {
+      token,
+      message: message || null,
+    })
+  ).data;
+
+/** The reactivation token carried by an ACCOUNT_DEACTIVATED error, if any. */
+export const reactivationTokenFrom = (err: ApiError): string | null => {
+  const d = err.details as { detail?: unknown } | undefined;
+  return err.code === 'ACCOUNT_DEACTIVATED' && typeof d?.detail === 'string' ? d.detail : null;
 };
 
 export const changeWorkspaceMemberRole = async (
