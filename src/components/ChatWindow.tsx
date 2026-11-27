@@ -10,15 +10,12 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { standardTransition } from '@/motion/variants';
 import {
   Loader2,
-  Sparkles,
   AlertCircle,
   AlertTriangle,
   Table2,
   Clock,
   RotateCcw,
-  TerminalSquare,
   Check,
-  BrainCircuit,
   SlidersHorizontal,
   Bookmark,
   BookmarkCheck,
@@ -29,7 +26,8 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import AiOrb from './AiOrb';
+import BrandMark from './BrandMark';
+import AnswerSummary from './AnswerSummary';
 import SqlPreview from './SqlPreview';
 import ResultTable from './ResultTable';
 import FeedbackPanel from './FeedbackPanel';
@@ -150,7 +148,7 @@ const ChatWindow = ({
               ) : (
                 <>
                   <p className="text-sm leading-relaxed">{msg.question}</p>
-                  <span className="mt-1.5 block font-mono text-[10px] text-foreground/50">
+                  <span className="mt-1.5 block font-mono text-[11px] text-muted-foreground">
                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </>
@@ -160,7 +158,7 @@ const ChatWindow = ({
               <button
                 onClick={() => startEdit(msg.id, msg.question)}
                 title="Edit and resend this question"
-                className="mt-1 flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                className="mt-1 flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
               >
                 <Pencil className="h-3 w-3" /> Edit
               </button>
@@ -173,21 +171,19 @@ const ChatWindow = ({
               "mt-1 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:flex",
               msg.response.intent_type === 'direct_sql'
                 ? "border border-info-border bg-info-bg text-info-text"
-                : "glow-primary-sm bg-gradient-to-br from-primary to-[color-mix(in_srgb,var(--primary)_55%,white)] text-primary-foreground"
+                : ""
             )}>
               {msg.response.intent_type === 'direct_sql' ? (
                 <SlidersHorizontal className="h-4 w-4" />
               ) : (
-                <TerminalSquare className="h-4 w-4" />
+                <BrandMark className="h-7 w-7" />
               )}
             </div>
-            <div className="chat-bubble chat-bubble-ai holo-border w-full max-w-[90%] px-5 py-4">
+            <div className="chat-bubble chat-bubble-ai w-full max-w-[90%] px-5 py-4">
               {msg.response.intent_type === 'direct_sql' && (
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <Badge variant="info" className="font-mono text-[10px] font-bold uppercase tracking-wider">
-                    Direct SQL Query
-                  </Badge>
-                  <span className="font-mono text-[10px] text-muted-foreground/60">(Visual Builder Execution)</span>
+                  <Badge variant="info">Direct SQL</Badge>
+                  <span className="text-xs text-muted-foreground">Run from the visual builder</span>
                 </div>
               )}
               {/* Clarification request for an ambiguous follow-up — answer inline to continue */}
@@ -208,6 +204,9 @@ const ChatWindow = ({
                   <div className="mb-4 leading-relaxed text-foreground/85">{msg.response.message}</div>
                 )
               )}
+
+              {/* Plain-English answer, confidence, and assumptions — before any SQL */}
+              <AnswerSummary response={msg.response} />
 
               {/* SQL Preview */}
               <SqlPreview
@@ -244,8 +243,7 @@ const ChatWindow = ({
                 <div className="mb-4">
                   <div className="mb-2 flex items-center gap-2">
                     <Table2 className="h-4 w-4 text-info-text" />
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Tables Used</span>
-                    <span className="font-mono text-[10px] text-muted-foreground/55">(in SQL query)</span>
+                    <span className="text-xs font-medium text-muted-foreground">Tables used in this query</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {msg.response.used_tables.map((table) => (
@@ -287,7 +285,7 @@ const ChatWindow = ({
               {msg.response.follow_up_questions && msg.response.follow_up_questions.length > 0 && (
                 <div className="mt-5 border-t border-border pt-4">
                   <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-400" />
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
                     Suggested Follow-ups
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -348,7 +346,7 @@ const ChatWindow = ({
           <div className="flex justify-end">
             <div className="chat-bubble chat-bubble-user max-w-[80%] px-5 py-3 text-foreground">
               <p className="text-sm leading-relaxed">{pendingQuestion}</p>
-              <span className="mt-1.5 block font-mono text-[10px] text-foreground/50">
+              <span className="mt-1.5 block font-mono text-[11px] text-muted-foreground">
                 {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </span>
             </div>
@@ -359,12 +357,10 @@ const ChatWindow = ({
       {/* Empty State */}
       {messages.length === 0 && !isLoading && !pendingQuestion && (
         <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center py-10 text-center">
-          <div className="glow-primary mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/35 bg-primary/12 animate-pulse-glow">
-            <Sparkles className="h-8 w-8 text-primary" />
-          </div>
-          <h3 className="mb-3 font-display text-2xl font-semibold tracking-tight text-gradient-hero">Ask anything about your data</h3>
-          <p className="max-w-md leading-relaxed text-muted-foreground">
-            Type a natural-language question and I'll generate SQL for you. Every message in this session is saved together.
+          <BrandMark className="mb-5 h-10 w-10" />
+          <h3 className="mb-2 text-xl font-semibold tracking-[-0.01em] text-foreground">Ask a question about your data</h3>
+          <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">
+            Describe what you want to know in plain English. Vectrix writes the SQL and shows you which tables it used. Every message in this chat is saved together.
           </p>
         </div>
       )}
@@ -377,12 +373,11 @@ const ChatWindow = ({
           className="flex justify-start gap-3"
         >
           <div className="mt-1 hidden sm:flex">
-            <AiOrb size="sm" />
+            <BrandMark className="h-7 w-7" />
           </div>
-          <div className="chat-bubble chat-bubble-ai holo-border w-full max-w-[90%] px-5 py-4">
+          <div className="chat-bubble chat-bubble-ai w-full max-w-[90%] px-5 py-4">
             <div className="mb-3 flex items-center gap-2">
-              <BrainCircuit className="h-4 w-4 text-primary" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 Thinking
               </span>
             </div>

@@ -118,10 +118,10 @@ export default function SettingsModal({ open, onClose }: Props) {
               type="button"
               onClick={() => setTab(id)}
               className={cn(
-                'shrink-0 snap-start cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30',
+                'shrink-0 snap-start cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 tab === id
-                  ? 'bg-gradient-to-r from-primary/20 to-primary/20 text-foreground ring-1 ring-inset ring-primary/30'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04]',
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/70',
               )}
             >
               {label}
@@ -141,10 +141,10 @@ export default function SettingsModal({ open, onClose }: Props) {
                 type="button"
                 onClick={() => setTab(id)}
                 className={cn(
-                  'w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30',
+                  'w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   tab === id
-                    ? 'bg-gradient-to-r from-primary/20 to-primary/20 text-foreground ring-1 ring-inset ring-primary/30'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04]',
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/70',
                 )}
               >
                 {label}

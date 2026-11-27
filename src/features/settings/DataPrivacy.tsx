@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../hooks/useSettings';
 import { Button } from '../../components/ui/button';
 import { Separator } from '../../components/ui/separator';
 import ConfirmDestructive from '../../components/ConfirmDestructive';
@@ -20,6 +21,7 @@ const RETENTION_OPTIONS: { value: Retention; label: string }[] = [
 
 export default function DataPrivacySettings() {
   const { user, logout } = useAuth();
+  const { settings, updateSettings, isSaving } = useSettings();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -114,6 +116,29 @@ export default function DataPrivacySettings() {
 
   return (
     <div className="space-y-6 max-w-lg">
+      {/* Answer summaries — the one path that sends result rows to the model */}
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold">Plain-English answers</h3>
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+            checked={settings.answer_summary_enabled}
+            disabled={isSaving}
+            onChange={(e) => updateSettings({ answer_summary_enabled: e.target.checked })}
+          />
+          <span>
+            Write a one-sentence answer from query results
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Sends up to 20 result rows (restricted columns already removed) to the AI model. Turn this off to keep
+              result data out of the model entirely; you&apos;ll still get the SQL, table and chart.
+            </span>
+          </span>
+        </label>
+      </section>
+
+      <Separator />
+
       {/* Export History */}
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Export History</h3>

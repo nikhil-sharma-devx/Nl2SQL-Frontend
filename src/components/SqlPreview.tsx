@@ -263,7 +263,7 @@ const SqlPreview = ({ response, messageId, onSuggestionsLoaded, onSqlExecuted, o
         <div className="mt-4 rounded-xl border border-border bg-foreground/[0.03] p-4">
           <div className="mb-2 flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-primary" />
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">SQL Explanation</span>
+            <span className=" text-[11px] font-medium text-muted-foreground">SQL Explanation</span>
           </div>
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/85">{explanation}</p>
         </div>
@@ -276,7 +276,7 @@ const SqlPreview = ({ response, messageId, onSuggestionsLoaded, onSqlExecuted, o
           <div className="mt-4 rounded-xl border border-border bg-foreground/[0.03] p-4">
             <div className="mb-3 flex items-center gap-2">
               <Gauge className="h-4 w-4 text-primary" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Query Cost Preview</span>
+              <span className=" text-[11px] font-medium text-muted-foreground">Query Cost Preview</span>
             </div>
             <div className="mb-3 flex flex-wrap items-center gap-3">
               <Badge variant="info">
@@ -319,7 +319,7 @@ const SqlPreview = ({ response, messageId, onSuggestionsLoaded, onSqlExecuted, o
         <div className="mt-4 rounded-xl border border-border bg-foreground/[0.03] p-4">
           <div className="mb-3 flex items-center gap-2">
             <Send className="h-4 w-4 text-primary" />
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Suggested Follow-up Questions</span>
+            <span className=" text-[11px] font-medium text-muted-foreground">Suggested Follow-up Questions</span>
           </div>
           <div className="space-y-2">
             {suggestions.map((suggestion, index) => (

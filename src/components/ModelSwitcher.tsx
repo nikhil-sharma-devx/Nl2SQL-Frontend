@@ -55,7 +55,7 @@ const ModelSwitcher = () => {
       case 'gemini':
         return 'bg-blue-500';
       default:
-        return 'bg-cyan-400';
+        return 'bg-muted-foreground';
     }
   };
 

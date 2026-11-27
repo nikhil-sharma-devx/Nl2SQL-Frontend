@@ -138,7 +138,7 @@ const DataChart: React.FC<DataChartProps> = ({ data, config }) => {
       <div className="max-h-[260px] overflow-auto rounded-lg border border-border bg-background/40 custom-scrollbar">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border bg-muted/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground sticky top-0 backdrop-blur-md">
+            <tr className="border-b border-border bg-muted/40 text-[11px] text-muted-foreground sticky top-0 backdrop-blur-md">
               {keys.map((h) => (
                 <th key={h} className="p-2.5 font-bold">{h}</th>
               ))}
@@ -264,7 +264,7 @@ const DataChart: React.FC<DataChartProps> = ({ data, config }) => {
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-violet-text" />
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Visualization</span>
+          <span className=" text-[11px] font-medium text-muted-foreground">Visualization</span>
         </div>
         <div className="flex items-center gap-1 rounded-lg border border-border bg-background/50 p-0.5">
           <UiTooltip>

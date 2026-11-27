@@ -164,7 +164,7 @@ const SECTIONS: Section[] = [
     id: 'history',
     icon: Clock,
     title: 'Chat History',
-    color: 'text-cyan-400',
+    color: 'text-muted-foreground',
     summary: 'Browse and resume every past conversation.',
     content: [
       'All sessions are listed chronologically, grouped by Today / Yesterday / Last 7 days / Last 30 days.',
@@ -188,7 +188,7 @@ const SECTIONS: Section[] = [
     id: 'saved-queries',
     icon: Bookmark,
     title: 'Saved Queries',
-    color: 'text-amber-400',
+    color: 'text-muted-foreground',
     summary: 'Bookmark your most useful SQL queries for instant reuse.',
     content: [
       'Click the bookmark icon on any AI-generated SQL response to save it.',
@@ -209,7 +209,7 @@ const SECTIONS: Section[] = [
     id: 'dashboards',
     icon: LayoutDashboard,
     title: 'Dashboards',
-    color: 'text-teal-400',
+    color: 'text-muted-foreground',
     summary: 'Compose saved query results into live, refreshable charts.',
     content: [
       'Create a dashboard by giving it a name — it becomes a canvas for charts built from your queries.',
@@ -282,7 +282,7 @@ const SECTIONS: Section[] = [
     id: 'templates',
     icon: FileCode2,
     title: 'Query Templates',
-    color: 'text-sky-400',
+    color: 'text-muted-foreground',
     summary: 'Parameterized SQL patterns you fill in and run without re-writing SQL.',
     content: [
       'Create a template with a natural-language pattern and a SQL pattern, both using {{placeholder}} variables — e.g. "Show me {{metric}} for {{time_period}}".',
@@ -305,7 +305,7 @@ const SECTIONS: Section[] = [
     id: 'analytics',
     icon: BarChart3,
     title: 'Analytics',
-    color: 'text-violet-400',
+    color: 'text-muted-foreground',
     summary: 'Monitor query performance, cache usage, and failure patterns.',
     content: [
       'Total Queries, Success Rate, Cache Hit Rate, and Avg Response time — the headline stats for the selected period.',
@@ -329,7 +329,7 @@ const SECTIONS: Section[] = [
     id: 'training',
     icon: BrainCircuit,
     title: 'Model Training',
-    color: 'text-violet-400',
+    color: 'text-muted-foreground',
     summary: 'Export your query history as training data or fine-tune a model.',
     content: [
       'Every successful query you run is automatically collected as a training record.',
@@ -464,7 +464,7 @@ function SectionCard({ section, isOpen, onToggle }: { section: Section; isOpen: 
           {/* Tips */}
           {section.tips && section.tips.length > 0 && (
             <div className="mt-5 rounded-xl border border-primary/20 bg-primary/8 p-4">
-              <p className="mb-2.5 flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-widest text-primary">
+              <p className="mb-2.5 flex items-center gap-2 text-[11px] font-medium text-primary">
                 <Zap className="h-3.5 w-3.5" /> Tips
               </p>
               <ul className="space-y-2">
@@ -481,7 +481,7 @@ function SectionCard({ section, isOpen, onToggle }: { section: Section; isOpen: 
           {/* FAQs */}
           {section.faqs && section.faqs.length > 0 && (
             <div className="mt-5">
-              <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              <p className="mb-2 text-[11px] font-medium text-muted-foreground">
                 Frequently Asked
               </p>
               <div className="rounded-xl border border-border bg-card/60 px-4">
@@ -530,14 +530,14 @@ export default function HelpPage() {
         <div className="glow-primary mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10">
           <HelpCircle className="h-7 w-7 text-primary" />
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-gradient-hero">Help &amp; Documentation</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">Help &amp; Documentation</h1>
         <p className="mt-2 text-muted-foreground">Everything you need to get the most out of Vectrix.</p>
       </div>
 
       {/* Search */}
       <div className="relative">
         <label htmlFor="help-search" className="sr-only">Search help topics</label>
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           id="help-search"
           type="text"
@@ -549,7 +549,7 @@ export default function HelpPage() {
             }
           }}
           placeholder="Search help topics…"
-          className="w-full rounded-xl border border-border bg-card/60 py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/30 backdrop-blur-sm"
+          className="w-full rounded-xl border border-border bg-card/60 py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 backdrop-blur-sm"
         />
       </div>
 
@@ -611,13 +611,13 @@ export default function HelpPage() {
             <ol className="space-y-3">
               {(() => {
                 const steps = [
-                  { icon: Link2, color: 'bg-violet-500/15 text-violet-400', step: 'Connect your database', detail: 'Schema → Database Connections → Add connection' },
+                  { icon: Link2, color: 'bg-muted text-foreground', step: 'Connect your database', detail: 'Schema → Database Connections → Add connection' },
                   { icon: RefreshCw, color: 'bg-primary/15 text-primary', step: 'Sync the schema', detail: 'Schema → Sync now / Refresh Schema from Live DB' },
-                  { icon: Send, color: 'bg-cyan-500/15 text-cyan-400', step: 'Ask a question', detail: 'Query Studio → type in plain English → Enter' },
+                  { icon: Send, color: 'bg-muted text-foreground', step: 'Ask a question', detail: 'Query Studio → type in plain English → Enter' },
                   { icon: Play, color: 'bg-primary/15 text-primary', step: 'Execute & explore', detail: 'Toggle "Execute query" on → view live results + charts' },
-                  { icon: Bookmark, color: 'bg-amber-500/15 text-amber-400', step: 'Save & organize', detail: 'Bookmark queries, pin key tables, certify metrics' },
+                  { icon: Bookmark, color: 'bg-muted text-foreground', step: 'Save & organize', detail: 'Bookmark queries, pin key tables, certify metrics' },
                   { icon: Clock3, color: 'bg-orange-500/15 text-orange-400', step: 'Automate', detail: 'Turn a question into a Schedule or a Dashboard widget' },
-                  { icon: FileJson, color: 'bg-violet-500/15 text-violet-400', step: 'Train a custom model', detail: 'Training → Download JSONL → fine-tune anywhere for free' },
+                  { icon: FileJson, color: 'bg-muted text-foreground', step: 'Train a custom model', detail: 'Training → Download JSONL → fine-tune anywhere for free' },
                 ];
                 return steps.map(({ icon: Icon, color, step, detail }, i) => (
                   <li key={step} className="flex gap-3">

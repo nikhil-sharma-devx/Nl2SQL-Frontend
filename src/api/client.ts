@@ -44,13 +44,10 @@ export class ApiError extends Error {
 // `npm run gen:api` regenerates schema.d.ts with the new optional field.
 export type QueryRequest = Schemas['QueryRequest'] & { is_correction?: boolean };
 
-// `needs_clarification` / `clarification_prompt` are returned when an ambiguous
-// follow-up needs disambiguation. The intersection keeps this typed even before
-// `npm run gen:api` regenerates schema.d.ts with the new optional fields.
-export type QueryResponse = Schemas['QueryResponse'] & {
-  needs_clarification?: boolean;
-  clarification_prompt?: string | null;
-};
+// Includes the trust fields: `answer` (plain-English answer from the rows),
+// `assumptions`, and the evidence-based `confidence` + `confidence_reasons`.
+export type QueryResponse = Schemas['QueryResponse'];
+export type ConfidenceLevel = NonNullable<QueryResponse['confidence']>;
 
 /**
  * Pipeline stages streamed over SSE. Mirrors the backend `PipelineStage`
@@ -143,45 +140,31 @@ export interface UpdateDatabaseResponse {
   message: string;
 }
 
-// Multiple database connections per user (BYOD).
-// TODO: replace with Schemas['ConnectionOut'] after `npm run gen:api`.
-export interface Connection {
-  connection_id: string;
-  name: string;
-  db_type: string;
-  is_default: boolean;
-  has_dsn: boolean;
-  url_preview: string | null;
-  created_at: string;
-  updated_at: string;
-}
+// Multiple database connections per user (BYOD), including ones shared with
+// the user through a workspace (`access` = their role there, not "owner").
+export type Connection = Schemas['ConnectionOut'];
+export type ConnectionCreate = Schemas['ConnectionCreate'];
+export type ConnectionUpdate = Schemas['ConnectionUpdate'];
+export type ConnectionPolicyUpdate = Schemas['ConnectionPolicyUpdate'];
 
-export interface ConnectionCreate {
-  name: string;
-  database_url: string;
-  db_type?: string;
-}
+// Teams
+export type Workspace = Schemas['WorkspaceOut'];
+export type WorkspaceDetail = Schemas['WorkspaceDetailOut'];
+export type WorkspaceMember = Schemas['MemberOut'];
+export type WorkspaceRole = 'admin' | 'editor' | 'member';
+export type WorkspaceGlossaryEntry = Schemas['WorkspaceGlossaryOut'];
+export type WorkspaceInvitation = Schemas['InvitationOut'];
+export type DirectoryUser = Schemas['DirectoryUserOut'];
 
-export interface ConnectionUpdate {
-  name?: string;
-  database_url?: string;
-}
+// Platform admin
+export type AdminUser = Schemas['AdminUserOut'];
+export type AdminUserList = Schemas['AdminUserList'];
+export type AdminUserDetail = Schemas['AdminUserDetailOut'];
+export type AdminChat = Schemas['AdminChatOut'];
 
 // Phase 3 RAG quality configuration (runtime-adjustable feature flags)
-export interface RagConfig {
-  schema_descriptions_enabled: boolean;
-  multi_query_enabled: boolean;
-  multi_query_max: number;
-  few_shot_retrieval_enabled: boolean;
-  few_shot_top_k: number;
-  parent_child_chunking_enabled: boolean;
-  hyde_enabled: boolean;
-  adaptive_top_k_enabled: boolean;
-  adaptive_top_k_min: number;
-  adaptive_top_k_max: number;
-}
-
-export type RagConfigUpdate = Partial<RagConfig>;
+export type RagConfig = Schemas['RagConfigResponse'];
+export type RagConfigUpdate = Schemas['RagConfigUpdate'];
 
 // History types
 export interface HistoryEntry {
@@ -369,12 +352,25 @@ apiClient.interceptors.response.use(
       }
 
       const apiError = toApiError(error);
-      notifyApiError(apiError);
+      // Auth pages render their own 429 countdown — skip the duplicate toast.
+      const authRateLimited = status === 429 && Boolean(original?.url?.includes('/auth/'));
+      if (!authRateLimited) notifyApiError(apiError);
       return Promise.reject(apiError);
     }
     return Promise.reject(error);
   },
 );
+
+/**
+ * Normalise any thrown value into an ApiError — covers both the apiClient
+ * interceptor (already an ApiError) and raw `axios` calls (e.g. AuthContext),
+ * so callers can read `message`, `status` and `retryAfter` uniformly.
+ */
+export const parseApiError = (error: unknown, fallback = 'Something went wrong. Please try again.'): ApiError => {
+  if (error instanceof ApiError) return error;
+  if (axios.isAxiosError(error)) return toApiError(error);
+  return new ApiError({ message: error instanceof Error && error.message ? error.message : fallback });
+};
 
 // Error handler helper — accepts both ApiError (from the interceptor) and raw
 // axios/unknown errors (e.g. from fetch-based streaming).
@@ -642,6 +638,127 @@ export const testConnection = async (id: string): Promise<{ ok: boolean; message
 export const selectConnection = async (id: string): Promise<Connection> => {
   const response = await apiClient.post<Connection>(`/connections/${id}/select`);
   return response.data;
+};
+
+/** Owner only. `allowed_tables: null` allows every table. */
+export const updateConnectionPolicy = async (
+  id: string,
+  body: ConnectionPolicyUpdate,
+): Promise<Connection> => {
+  const response = await apiClient.put<Connection>(`/connections/${id}/policy`, body);
+  return response.data;
+};
+
+/** Owner (and admin of the target workspace) only. `null` makes it private. */
+export const shareConnection = async (
+  id: string,
+  workspaceId: string | null,
+): Promise<Connection> => {
+  const response = await apiClient.put<Connection>(`/connections/${id}/workspace`, {
+    workspace_id: workspaceId,
+  });
+  return response.data;
+};
+
+// ── Workspaces (teams) ─────────────────────────────────────────────────────
+
+export const listWorkspaces = async (): Promise<Workspace[]> =>
+  (await apiClient.get<Workspace[]>('/workspaces')).data;
+
+export const createWorkspace = async (name: string): Promise<Workspace> =>
+  (await apiClient.post<Workspace>('/workspaces', { name })).data;
+
+export const getWorkspace = async (id: string): Promise<WorkspaceDetail> =>
+  (await apiClient.get<WorkspaceDetail>(`/workspaces/${id}`)).data;
+
+export const renameWorkspace = async (id: string, name: string): Promise<WorkspaceDetail> =>
+  (await apiClient.patch<WorkspaceDetail>(`/workspaces/${id}`, { name })).data;
+
+export const deleteWorkspace = async (id: string): Promise<void> => {
+  await apiClient.delete(`/workspaces/${id}`);
+};
+
+/** Admin: invite a verified account. They join only after accepting. */
+export const inviteToWorkspace = async (
+  id: string,
+  email: string,
+  role: WorkspaceRole,
+): Promise<WorkspaceInvitation> =>
+  (await apiClient.post<WorkspaceInvitation>(`/workspaces/${id}/invitations`, { email, role })).data;
+
+export const cancelWorkspaceInvitation = async (id: string, invitationId: string): Promise<void> => {
+  await apiClient.delete(`/workspaces/${id}/invitations/${invitationId}`);
+};
+
+/** Your pending invitations — drives the Team notification badge. */
+export const listMyInvitations = async (): Promise<WorkspaceInvitation[]> =>
+  (await apiClient.get<WorkspaceInvitation[]>('/workspaces/invitations')).data;
+
+export const acceptInvitation = async (invitationId: string): Promise<Workspace> =>
+  (await apiClient.post<Workspace>(`/workspaces/invitations/${invitationId}/accept`)).data;
+
+export const declineInvitation = async (invitationId: string): Promise<void> => {
+  await apiClient.post(`/workspaces/invitations/${invitationId}/decline`);
+};
+
+/** People you can invite: same email domain (+ exact email on any domain; admins: all). */
+export const searchDirectory = async (q: string, workspaceId?: string): Promise<DirectoryUser[]> =>
+  (
+    await apiClient.get<DirectoryUser[]>('/workspaces/directory', {
+      params: { q, ...(workspaceId ? { workspace_id: workspaceId } : {}) },
+    })
+  ).data;
+
+// ── Platform admin (admins only) ────────────────────────────────────────────
+
+export const adminListUsers = async (q = '', limit = 50, offset = 0): Promise<AdminUserList> =>
+  (await apiClient.get<AdminUserList>('/admin/users', { params: { q, limit, offset } })).data;
+
+export const adminGetUser = async (userId: string): Promise<AdminUserDetail> =>
+  (await apiClient.get<AdminUserDetail>(`/admin/users/${userId}`)).data;
+
+export const adminSetUserActive = async (userId: string, isActive: boolean): Promise<AdminUser> =>
+  (await apiClient.patch<AdminUser>(`/admin/users/${userId}`, { is_active: isActive })).data;
+
+export const adminGetChat = async (userId: string, sessionId: string): Promise<AdminChat> =>
+  (await apiClient.get<AdminChat>(`/admin/users/${userId}/chats/${sessionId}`)).data;
+
+export const adminDeleteChat = async (userId: string, sessionId: string): Promise<void> => {
+  await apiClient.delete(`/admin/users/${userId}/chats/${sessionId}`);
+};
+
+export const adminDeleteConnection = async (userId: string, connectionId: string): Promise<void> => {
+  await apiClient.delete(`/admin/users/${userId}/connections/${connectionId}`);
+};
+
+export const adminDeleteWorkspace = async (workspaceId: string): Promise<void> => {
+  await apiClient.delete(`/admin/workspaces/${workspaceId}`);
+};
+
+export const changeWorkspaceMemberRole = async (
+  id: string,
+  userId: string,
+  role: WorkspaceRole,
+): Promise<WorkspaceMember> =>
+  (await apiClient.patch<WorkspaceMember>(`/workspaces/${id}/members/${userId}`, { role })).data;
+
+/** Admins remove anyone; passing your own id leaves the workspace. */
+export const removeWorkspaceMember = async (id: string, userId: string): Promise<void> => {
+  await apiClient.delete(`/workspaces/${id}/members/${userId}`);
+};
+
+export const listWorkspaceGlossary = async (id: string): Promise<WorkspaceGlossaryEntry[]> =>
+  (await apiClient.get<WorkspaceGlossaryEntry[]>(`/workspaces/${id}/glossary`)).data;
+
+export const createWorkspaceGlossaryEntry = async (
+  id: string,
+  term: string,
+  definition: string,
+): Promise<WorkspaceGlossaryEntry> =>
+  (await apiClient.post<WorkspaceGlossaryEntry>(`/workspaces/${id}/glossary`, { term, definition })).data;
+
+export const deleteWorkspaceGlossaryEntry = async (id: string, entryId: number): Promise<void> => {
+  await apiClient.delete(`/workspaces/${id}/glossary/${entryId}`);
 };
 
 export const getLLMConfig = async (): Promise<LLMConfig> => {

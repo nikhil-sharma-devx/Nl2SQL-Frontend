@@ -104,9 +104,9 @@ export default function ShortcutOverlay() {
                 {keys.map((k, i) => (
                   <span key={k} className="flex items-center gap-1">
                     {i > 0 && k !== '↓' && (
-                      <span className="text-[10px] text-muted-foreground/60">+</span>
+                      <span className="text-[11px] text-muted-foreground/60">+</span>
                     )}
-                    <kbd className="rounded border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    <kbd className="rounded border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                       {k}
                     </kbd>
                   </span>

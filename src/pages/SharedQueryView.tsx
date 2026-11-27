@@ -75,7 +75,7 @@ const SharedQueryView = () => {
           <div className="space-y-6">
             {snapshot.question && (
               <div>
-                <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                <p className="mb-1 text-[11px] font-medium text-muted-foreground">
                   Question
                 </p>
                 <p className="text-lg text-foreground/90">{snapshot.question}</p>
@@ -83,7 +83,7 @@ const SharedQueryView = () => {
             )}
 
             <div>
-              <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              <p className="mb-1 text-[11px] font-medium text-muted-foreground">
                 SQL
               </p>
               <pre className="overflow-x-auto custom-scrollbar rounded-xl border border-border bg-card/60 p-4 font-mono text-xs text-primary/90">

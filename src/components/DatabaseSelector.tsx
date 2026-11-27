@@ -50,7 +50,7 @@ const DatabaseSelector = () => {
       >
         <Database className="h-4 w-4 text-primary" />
         <div className="flex flex-col items-start leading-none">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">
+          <span className=" text-[11px] font-medium text-muted-foreground/80">
             Data Source
           </span>
           <span className="mt-0.5 text-xs font-semibold text-foreground">
@@ -75,8 +75,10 @@ const DatabaseSelector = () => {
                 />
                 <span className="flex flex-col">
                   <span>{conn.name}</span>
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70">
-                    {conn.db_type}
+                  <span className="text-[11px] text-muted-foreground">
+                    {conn.access && conn.access !== 'owner'
+                      ? `Shared via ${conn.workspace_name ?? 'workspace'}`
+                      : conn.db_type}
                   </span>
                 </span>
               </span>

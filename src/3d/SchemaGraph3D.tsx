@@ -85,7 +85,7 @@ function TableNode3D({ table, isHighlighted, isHovered, isDimmed, color, highlig
           }}
         >
           <div className="truncate font-display text-[12.5px] font-bold text-foreground">{table.name}</div>
-          <div className="mt-0.5 truncate text-[10px] text-muted-foreground">{table.columns.length} columns</div>
+          <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{table.columns.length} columns</div>
         </button>
       </Html>
     </Float>
@@ -232,7 +232,7 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
         <div className="absolute left-4 right-24 top-4 z-10 flex items-center gap-2 rounded-lg border border-warning-border bg-warning-bg px-4 py-2 text-xs text-warning-text backdrop-blur">
           <AlertTriangle className="h-4 w-4 shrink-0 text-warning-text" />
           <span className="flex-1">{staleWarning}</span>
-          <button onClick={() => refetch()} className="shrink-0 rounded bg-warning-text/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-warning-text transition-colors hover:bg-warning-text/20">
+          <button onClick={() => refetch()} className="shrink-0 rounded bg-warning-text/10 px-2 py-1 text-[11px] font-medium text-warning-text transition-colors hover:bg-warning-text/20">
             Retry
           </button>
         </div>
@@ -242,7 +242,7 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
           equivalent of clicking a node in 3D space). */}
       <div className="absolute left-4 top-4 z-10 w-56">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={search}
@@ -251,7 +251,7 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
               if (e.key === 'Enter' && searchResults[0]) flyTo(searchResults[0]);
             }}
             placeholder="Find a table…"
-            className="w-full rounded-lg border border-border bg-card/85 py-1.5 pl-8 pr-2 text-xs text-foreground placeholder:text-muted-foreground/50 backdrop-blur-xl focus:outline-none focus:ring-1 focus:ring-primary/30"
+            className="w-full rounded-lg border border-border bg-card/85 py-1.5 pl-8 pr-2 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-xl focus:outline-none focus:ring-1 focus:ring-primary/30"
           />
         </div>
         {searchResults.length > 0 && (
@@ -310,10 +310,10 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
               <div key={col.name} className="flex items-center justify-between rounded px-2 py-1 text-xs hover:bg-foreground/5">
                 <div className="flex items-center gap-1.5">
                   <span className={col.primary_key ? 'font-bold text-warning-text' : 'text-foreground/85'}>{col.name}</span>
-                  {col.primary_key && <span className="text-[10px] text-warning-text/80">(PK)</span>}
-                  {col.foreign_key && <span className="text-[10px] text-violet-text/80">(FK)</span>}
+                  {col.primary_key && <span className="text-[11px] text-warning-text/80">(PK)</span>}
+                  {col.foreign_key && <span className="text-[11px] text-violet-text/80">(FK)</span>}
                 </div>
-                <span className="font-mono text-[10px] text-muted-foreground/80">{col.data_type?.split('(')[0]}</span>
+                <span className="font-mono text-[11px] text-muted-foreground/80">{col.data_type?.split('(')[0]}</span>
               </div>
             ))}
           </div>

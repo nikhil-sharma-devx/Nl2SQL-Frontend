@@ -266,6 +266,13 @@ export default function RagSettings() {
                 checked={form.parent_child_chunking_enabled}
                 onChange={(v) => commit({ ...form, parent_child_chunking_enabled: v })}
               />
+              <Toggle
+                id="rag-sample-values"
+                label="Index sample values"
+                info="On the next schema sync, record the distinct values of small categorical text columns (status, plan, region…) so filters use exact values. Reads row data through each connection's access policy and skips columns whose names look personal (email, name, address, ids…)."
+                checked={form.sample_values_enabled ?? false}
+                onChange={(v) => commit({ ...form, sample_values_enabled: v })}
+              />
             </div>
           </div>
         )}

@@ -10,8 +10,6 @@ import {
   LogOut,
   Menu,
   X,
-  TerminalSquare,
-  MessagesSquare,
   UserCircle,
   ChevronUp,
   Settings,
@@ -30,6 +28,8 @@ import {
   Command,
   ChevronDown,
   MoreHorizontal,
+  Users,
+  ShieldCheck,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useHealthCheck } from '@/hooks/useHealthCheck';
@@ -42,8 +42,9 @@ import SettingsModal from './SettingsModal';
 import ShortcutOverlay from './ShortcutOverlay';
 import OnboardingChecklist from './OnboardingChecklist';
 import { useCommandPalette } from '@/context/CommandPaletteContext';
-import { useMagneticHover } from '@/hooks/useMagneticHover';
+import BrandMark from './BrandMark';
 import PageTransition from '@/motion/PageTransition';
+import { useInvitations, useInvitationToasts } from '@/hooks/useInvitations';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { getNotificationPrefs, type SessionListResponse } from '../api/client';
 import { setInAppNotificationsEnabled } from './ui/toast';
@@ -53,7 +54,7 @@ type SessionSummary = SessionListResponse['sessions'][number];
 import { useAuth } from '../context/AuthContext';
 import { cn } from '@/lib/utils';
 
-type NavItem = { to: string; end: boolean; icon: typeof Home; label: string };
+type NavItem = { to: string; end: boolean; icon: typeof Home; label: string; adminOnly?: boolean };
 
 // Primary: always visible — the day-to-day workspace.
 const primaryNavItems: NavItem[] = [
@@ -71,7 +72,9 @@ const secondaryNavItems: NavItem[] = [
   { to: '/schedules', end: false, icon: Clock3, label: 'Schedules' },
   { to: '/metrics', end: false, icon: BadgeCheck, label: 'Metrics' },
   { to: '/templates', end: false, icon: FileCode2, label: 'Templates' },
-  { to: '/training', end: false, icon: BrainCircuit, label: 'Training' },
+  { to: '/team', end: false, icon: Users, label: 'Team' },
+  { to: '/training', end: false, icon: BrainCircuit, label: 'Training', adminOnly: true },
+  { to: '/admin', end: false, icon: ShieldCheck, label: 'Admin', adminOnly: true },
   { to: '/help', end: false, icon: HelpCircle, label: 'Help' },
 ];
 
@@ -89,6 +92,8 @@ const pageMeta: Record<string, { title: string; subtitle: string }> = {
   '/metrics': { title: 'Metrics Catalog', subtitle: 'Governed business metrics for this connection' },
   '/templates': { title: 'Query Templates', subtitle: 'Parameterized SQL patterns' },
   '/training': { title: 'Model Training', subtitle: 'Fine-tune on your query history' },
+  '/team': { title: 'Team', subtitle: 'Share connections, glossary and metrics with your team' },
+  '/admin': { title: 'Admin', subtitle: 'Every account, chat and team on this workspace' },
   '/help': { title: 'Help', subtitle: 'Documentation, shortcuts & FAQ' },
 };
 
@@ -167,9 +172,11 @@ const Layout = () => {
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const sessionsScrollRef = useRef<HTMLDivElement>(null);
-  const newChatBtnRef = useMagneticHover<HTMLButtonElement>();
   const isQueryPage = location.pathname === '/query';
   const { openPalette } = useCommandPalette();
+  const { data: invitations } = useInvitations();
+  const inviteCount = invitations?.length ?? 0;
+  useInvitationToasts(invitations, user?.id);
 
   // Land on a secondary-nav page (e.g. a deep link to /training) → auto-reveal that group.
   useEffect(() => {
@@ -312,7 +319,7 @@ const Layout = () => {
       {/* Mobile overlay backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -322,33 +329,28 @@ const Layout = () => {
       <aside
         style={{ width: computedWidth, minWidth: computedWidth }}
         className={cn(
-          'fixed inset-y-0 left-0 z-40 flex h-screen flex-col border-r border-border/80 bg-card/88 backdrop-blur-2xl shadow-[4px_0_24px_-4px_rgba(0,0,0,0.4)]',
+          'fixed inset-y-0 left-0 z-40 flex h-screen flex-col border-r border-border bg-card',
           'md:static',
           // Mobile: slide in/out
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
           // Transition (skip during drag-resize to avoid lag)
-          !isResizing ? 'transition-[transform,width] duration-300 ease-in-out' : 'transition-none',
+          !isResizing ? 'transition-[transform,width] duration-200 ease-out' : 'transition-none',
         )}
       >
         {/* ── TOP (fixed) ─────────────────────────────────────── */}
         <div className="shrink-0">
           {/* Logo row — hidden when collapsed on desktop (expand lives in main header) */}
           {!isIconMode && (
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[color-mix(in_srgb,var(--primary)_55%,white)] text-primary-foreground glow-primary-sm">
-                  <TerminalSquare className="h-[18px] w-[18px]" strokeWidth={2.4} />
-                </div>
-                <div className="leading-tight">
-                  <p className="font-display text-[14px] font-bold tracking-tight text-foreground">Vectrix</p>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-primary/70">Where natural language meets your schema.</p>
-                </div>
+            <div className="flex h-14 items-center justify-between px-4">
+              <div className="flex items-center gap-2.5">
+                <BrandMark className="h-6 w-6" />
+                <p className="text-[15px] font-semibold tracking-tight text-foreground">Vectrix</p>
               </div>
               <div className="flex items-center gap-1">
                 {/* Mobile close */}
                 <button
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:hidden"
+                  className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
                   aria-label="Close sidebar"
                 >
                   <X className="h-4 w-4" />
@@ -358,7 +360,7 @@ const Layout = () => {
                   <TooltipTrigger asChild>
                     <button
                       onClick={() => setCollapsed(true)}
-                      className="hidden rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground transition-colors md:flex"
+                      className="hidden rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors md:flex"
                       aria-label="Collapse sidebar"
                     >
                       <PanelLeftClose className="h-4 w-4" />
@@ -371,49 +373,48 @@ const Layout = () => {
           )}
 
           {/* New Chat */}
-          <div className={cn('px-2', isIconMode ? 'flex justify-center pt-3' : 'pt-2')}>
+          <div className={cn('px-3', isIconMode ? 'flex justify-center px-2 pt-3' : 'pt-1')}>
             {isIconMode ? (
               <button
                 onClick={() => navigate('/query', { state: { newChat: true } })}
                 title="New chat"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary transition-colors hover:bg-primary/20"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground shadow-[var(--shadow-sm)] transition-colors hover:bg-accent"
               >
                 <SquarePen className="h-4 w-4" />
               </button>
             ) : (
               <button
-                ref={newChatBtnRef}
                 onClick={() => { navigate('/query', { state: { newChat: true } }); setMobileOpen(false); }}
-                className="flex w-full items-center justify-between rounded-xl border border-primary/30 bg-gradient-to-r from-primary/18 to-primary/10 px-3.5 py-2.5 text-sm font-semibold text-foreground transition-all hover:border-primary/50 hover:from-primary/28 hover:to-primary/18 hover:glow-primary-sm"
+                className="flex h-9 w-full items-center justify-between rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground shadow-[var(--shadow-sm)] transition-colors hover:bg-accent"
               >
-                <span className="flex items-center gap-2.5">
-                  <SquarePen className="h-4 w-4 text-primary" />
+                <span className="flex items-center gap-2">
+                  <SquarePen className="h-4 w-4 text-muted-foreground" />
                   New chat
                 </span>
-                <kbd className="rounded border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">New</kbd>
+                <kbd className="font-sans text-[11px] text-muted-foreground">Alt N</kbd>
               </button>
             )}
           </div>
 
           {/* Search */}
-          <div className={cn('px-2 pt-1.5 pb-2', isIconMode ? 'flex justify-center' : '')}>
+          <div className={cn('px-3 pt-2 pb-2', isIconMode ? 'flex justify-center px-2' : '')}>
             {isIconMode ? (
               <button
                 title="Search chats"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Search className="h-4 w-4" />
               </button>
             ) : (
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/40" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search chats…"
                   aria-label="Search chats"
                   value={chatSearch}
                   onChange={(e) => setChatSearch(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background/50 py-2 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 focus:ring-primary/20"
+                  className="h-8 w-full rounded-md border border-transparent bg-muted pl-8 pr-3 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-3 focus:ring-primary/15"
                 />
               </div>
             )}
@@ -427,7 +428,7 @@ const Layout = () => {
             <div className="absolute top-0 left-0 right-0 z-10 flex justify-center pt-1.5 pb-1 bg-gradient-to-b from-card/90 to-transparent pointer-events-none">
               <button
                 onClick={scrollSessionsToTop}
-                className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[10px] font-medium text-muted-foreground shadow-sm transition-colors hover:bg-foreground/5 hover:text-foreground"
+                className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:bg-foreground/5 hover:text-foreground"
               >
                 <ChevronsUp className="h-3 w-3" />
                 Scroll to top
@@ -441,12 +442,7 @@ const Layout = () => {
             className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"
           >
             {/* Nav items */}
-            <nav className="px-2 py-2">
-              {!isIconMode && (
-                <p className="px-3 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/55">
-                  Workspace
-                </p>
-              )}
+            <nav className="px-2 py-1">
               <div className={cn('space-y-0.5', isIconMode && 'flex flex-col items-center gap-0.5')}>
                 {primaryNavItems.map(({ to, end, icon: Icon, label }) => (
                   <NavLink
@@ -457,27 +453,20 @@ const Layout = () => {
                     title={isIconMode ? label : undefined}
                     className={({ isActive }) =>
                       cn(
-                        'group relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors',
-                        isIconMode ? 'h-10 w-10 justify-center' : 'w-full px-3 py-2.5',
+                        'group relative flex items-center gap-2.5 rounded-md text-sm transition-colors',
+                        isIconMode ? 'h-9 w-9 justify-center' : 'w-full px-2.5 py-1.5',
                         isActive
-                          ? 'bg-foreground/[0.07] text-foreground'
-                          : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground',
+                          ? 'bg-accent font-medium text-foreground'
+                          : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        {/* Active indicator — bar on left (expanded) or dot on bottom (collapsed) */}
-                        {isActive && !isIconMode && (
-                          <span className="glow-primary-strong absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-primary to-[color-mix(in_srgb,var(--primary)_40%,white)]" />
-                        )}
-                        {isActive && isIconMode && (
-                          <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />
-                        )}
                         <Icon
                           className={cn(
-                            'h-[18px] w-[18px] shrink-0',
-                            isActive ? 'text-primary' : 'text-muted-foreground/75 group-hover:text-foreground/80',
+                            'h-4 w-4 shrink-0',
+                            isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                           )}
                         />
                         {!isIconMode && <span>{label}</span>}
@@ -490,14 +479,20 @@ const Layout = () => {
                 {!isIconMode && (
                   <button
                     onClick={toggleMoreExpanded}
-                    className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
+                    className="group flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
                     aria-expanded={moreExpanded}
                   >
-                    <MoreHorizontal className="h-[18px] w-[18px] shrink-0 text-muted-foreground/75 group-hover:text-foreground/80" />
+                    <MoreHorizontal className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                     <span className="flex-1 text-left">More</span>
+                    {!moreExpanded && inviteCount > 0 && (
+                      <span
+                        className="h-2 w-2 rounded-full bg-primary"
+                        aria-label={`${inviteCount} pending invitation${inviteCount === 1 ? '' : 's'} on the Team page`}
+                      />
+                    )}
                     <ChevronDown
                       className={cn(
-                        'h-3.5 w-3.5 shrink-0 text-muted-foreground/55 transition-transform duration-200',
+                        'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
                         moreExpanded && 'rotate-180',
                       )}
                     />
@@ -505,7 +500,7 @@ const Layout = () => {
                 )}
 
                 {(isIconMode || moreExpanded) &&
-                  secondaryNavItems.map(({ to, end, icon: Icon, label }) => (
+                  secondaryNavItems.filter((item) => !item.adminOnly || user?.is_admin).map(({ to, end, icon: Icon, label }) => (
                     <NavLink
                       key={label}
                       to={to}
@@ -514,29 +509,34 @@ const Layout = () => {
                       title={isIconMode ? label : undefined}
                       className={({ isActive }) =>
                         cn(
-                          'group relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors',
-                          isIconMode ? 'h-10 w-10 justify-center' : 'w-full px-3 py-2.5',
+                          'group relative flex items-center gap-2.5 rounded-md text-sm transition-colors',
+                          isIconMode ? 'h-9 w-9 justify-center' : 'w-full px-2.5 py-1.5',
                           isActive
-                            ? 'bg-foreground/[0.07] text-foreground'
-                            : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground',
+                            ? 'bg-accent font-medium text-foreground'
+                            : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground',
                         )
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          {isActive && !isIconMode && (
-                            <span className="glow-primary-strong absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-primary to-[color-mix(in_srgb,var(--primary)_40%,white)]" />
-                          )}
-                          {isActive && isIconMode && (
-                            <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />
-                          )}
                           <Icon
                             className={cn(
-                              'h-[18px] w-[18px] shrink-0',
-                              isActive ? 'text-primary' : 'text-muted-foreground/75 group-hover:text-foreground/80',
+                              'h-4 w-4 shrink-0',
+                              isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           />
-                          {!isIconMode && <span>{label}</span>}
+                          {!isIconMode && <span className="flex-1">{label}</span>}
+                          {to === '/team' && inviteCount > 0 && (
+                            <span
+                              className={cn(
+                                'rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground tabular-nums',
+                                isIconMode && 'absolute -right-0.5 -top-0.5 px-1 leading-4',
+                              )}
+                              aria-label={`${inviteCount} pending invitation${inviteCount === 1 ? '' : 's'}`}
+                            >
+                              {inviteCount}
+                            </span>
+                          )}
                         </>
                       )}
                     </NavLink>
@@ -547,15 +547,15 @@ const Layout = () => {
             {/* Recent chats (hidden in icon mode) */}
             {!isIconMode && (
               <div className="px-2 pb-4">
-                <div className="mt-1 h-px bg-border/50 mb-3 mx-1" />
+                <div className="mx-2.5 mb-3 mt-2 h-px bg-border" />
                 {sessionGroups.length === 0 ? (
-                  <p className="px-3 py-2 text-xs text-muted-foreground/50">
+                  <p className="px-2.5 py-2 text-[13px] text-muted-foreground">
                     {chatSearch.trim() ? `No chats matching "${chatSearch}"` : 'No recent chats'}
                   </p>
                 ) : (
                   sessionGroups.map((group) => (
                     <div key={group.label} className="mb-4">
-                      <p className="px-3 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/50">
+                      <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">
                         {group.label}
                       </p>
                       <div className="space-y-0.5">
@@ -563,9 +563,8 @@ const Layout = () => {
                           <button
                             key={session.id}
                             onClick={() => handleSessionClick(session)}
-                            className="group flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
+                            className="flex w-full cursor-pointer items-center rounded-md px-2.5 py-1.5 text-left text-[13px] text-foreground/80 transition-colors hover:bg-accent/70 hover:text-foreground"
                           >
-                            <MessagesSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground/35 transition-colors group-hover:text-muted-foreground/60" />
                             <span className="truncate leading-snug">{session.title ?? 'New Chat'}</span>
                           </button>
                         ))}
@@ -579,7 +578,7 @@ const Layout = () => {
         </div>
 
         {/* ── BOTTOM (fixed) ──────────────────────────────────── */}
-        <div className="shrink-0 border-t border-border/60">
+        <div className="shrink-0 border-t border-border">
           {/* Onboarding checklist (expanded only) */}
           {!isIconMode && <OnboardingChecklist />}
 
@@ -595,44 +594,44 @@ const Layout = () => {
             {/* Popover menu */}
             {userMenuOpen && (
               <div className={cn(
-                'shadow-depth-3 absolute overflow-hidden rounded-2xl border border-border bg-popover animate-slide-up z-50',
+                'absolute z-50 overflow-hidden rounded-lg border border-border bg-popover p-1 shadow-[var(--shadow-lg)] animate-slide-up',
                 isIconMode
                   ? 'left-full bottom-0 ml-2 w-52'
                   : 'bottom-full left-2 right-2 mb-2',
               )}>
                 <button
                   onClick={() => { setUserMenuOpen(false); setProfileOpen(true); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
                 >
-                  <UserCircle size={15} className="text-primary" />
+                  <UserCircle size={15} className="text-muted-foreground" />
                   Profile &amp; API Keys
                 </button>
                 <button
                   onClick={() => { setUserMenuOpen(false); setSettingsOpen(true); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
                 >
-                  <Settings size={15} className="text-primary" />
+                  <Settings size={15} className="text-muted-foreground" />
                   Settings
                 </button>
                 <button
                   onClick={() => { setUserMenuOpen(false); setUsageOpen(true); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
                 >
-                  <BarChart3 size={15} className="text-primary" />
+                  <BarChart3 size={15} className="text-muted-foreground" />
                   Usage
                 </button>
                 <button
                   onClick={() => { setUserMenuOpen(false); navigate('/help'); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
                 >
-                  <HelpCircle size={15} className="text-primary" />
+                  <HelpCircle size={15} className="text-muted-foreground" />
                   Help &amp; Docs
                 </button>
-                <div className="mx-3 h-px bg-border" />
+                <div className="mx-1 my-1 h-px bg-border" />
                 <button
                   id="btn-logout"
                   onClick={() => { setUserMenuOpen(false); logout().then(() => navigate('/auth')); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-sm text-destructive-text transition-colors hover:bg-destructive-bg"
+                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-destructive-text transition-colors hover:bg-destructive-bg"
                 >
                   <LogOut size={15} />
                   Sign out
@@ -644,22 +643,22 @@ const Layout = () => {
             <button
               onClick={() => setUserMenuOpen((v) => !v)}
               className={cn(
-                'flex items-center rounded-xl border border-border bg-foreground/[0.02] transition-colors hover:bg-foreground/[0.05]',
-                isIconMode ? 'h-10 w-10 justify-center p-0' : 'w-full gap-2.5 px-2.5 py-2',
+                'flex items-center rounded-md transition-colors hover:bg-accent',
+                isIconMode ? 'h-9 w-9 justify-center p-0' : 'w-full gap-2.5 px-2 py-1.5',
               )}
               title={isIconMode ? (user?.full_name ?? user?.email ?? 'Profile') : undefined}
             >
-              <div className="glow-primary-xs flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[color-mix(in_srgb,var(--primary)_55%,white)] text-xs font-bold text-primary-foreground">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
                 {(user?.full_name ?? user?.email ?? 'U')[0].toUpperCase()}
               </div>
               {!isIconMode && (
                 <>
                   <div className="min-w-0 flex-1 text-left">
-                    <p className="truncate text-xs font-semibold leading-tight text-foreground">
+                    <p className="truncate text-[13px] font-medium leading-tight text-foreground">
                       {user?.full_name ?? 'User'}
                     </p>
                     {user?.email && (
-                      <p className="truncate text-[10px] leading-tight text-muted-foreground/60">
+                      <p className="truncate text-xs leading-tight text-muted-foreground">
                         {user.email}
                       </p>
                     )}
@@ -667,7 +666,7 @@ const Layout = () => {
                   <ChevronUp
                     size={13}
                     className={cn(
-                      'shrink-0 text-muted-foreground/55 transition-transform duration-200',
+                      'shrink-0 text-muted-foreground transition-transform duration-150',
                       userMenuOpen ? 'rotate-0' : 'rotate-180',
                     )}
                   />
@@ -683,7 +682,7 @@ const Layout = () => {
             onMouseDown={startResize}
             className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize group hidden md:block"
           >
-            <div className="absolute inset-y-0 right-0 w-px bg-border transition-colors group-hover:bg-primary/50 group-active:bg-primary/70" />
+            <div className="absolute inset-y-0 right-0 w-px transition-colors group-hover:bg-primary/50 group-active:bg-primary" />
           </div>
         )}
       </aside>
@@ -695,12 +694,12 @@ const Layout = () => {
 
       {/* ── MAIN CONTENT ─────────────────────────────────────────────── */}
       <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="shadow-depth-1 flex shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-card/65 px-4 py-3.5 backdrop-blur-xl md:px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {/* Mobile hamburger */}
             <button
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground md:hidden"
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
               aria-label="Open sidebar"
             >
               <Menu className="h-5 w-5" />
@@ -711,7 +710,7 @@ const Layout = () => {
                 <TooltipTrigger asChild>
                   <button
                     onClick={() => setCollapsed(false)}
-                    className="hidden rounded-lg p-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground transition-colors md:flex"
+                    className="hidden rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors md:flex"
                     aria-label="Expand sidebar"
                   >
                     <PanelLeftOpen className="h-5 w-5" />
@@ -720,12 +719,11 @@ const Layout = () => {
                 <TooltipContent side="bottom">Expand sidebar</TooltipContent>
               </Tooltip>
             )}
-            <span className="glow-primary-strong h-7 w-1.5 rounded-full bg-gradient-to-b from-primary to-[color-mix(in_srgb,var(--primary)_40%,white)]" />
-            <div className="min-w-0">
-              <h2 className="truncate font-display text-base font-semibold tracking-tight text-foreground md:text-lg">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h2 className="truncate text-[15px] font-semibold text-foreground">
                 {meta.title}
               </h2>
-              <p className="hidden truncate text-xs text-muted-foreground sm:block">{meta.subtitle}</p>
+              <p className="hidden truncate text-[13px] text-muted-foreground md:block">{meta.subtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -733,11 +731,11 @@ const Layout = () => {
               onClick={openPalette}
               title="Search & jump to anything (Ctrl+K)"
               aria-label="Search and jump to anything (Ctrl+K)"
-              className="flex items-center gap-2 rounded-lg border border-border bg-foreground/[0.02] px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground sm:px-3"
+              className="flex h-8 items-center gap-2 rounded-md border border-border bg-card px-2 text-[13px] text-muted-foreground shadow-[var(--shadow-sm)] transition-colors hover:bg-accent hover:text-foreground sm:w-56 sm:px-2.5"
             >
               <Command className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden rounded border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/80 sm:inline-block">
+              <span className="hidden flex-1 text-left sm:inline">Search…</span>
+              <kbd className="hidden rounded border border-border px-1 font-sans text-[11px] text-muted-foreground sm:inline-block">
                 Ctrl K
               </kbd>
             </button>
@@ -746,12 +744,10 @@ const Layout = () => {
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`h-2 w-2 rounded-full transition-colors ${
-                      isHealthy
-                        ? 'bg-emerald-500 shadow-[0_0_6px] shadow-emerald-500/80'
-                        : 'bg-red-500 shadow-[0_0_6px] shadow-red-500/80'
+                      isHealthy ? 'bg-success-text' : 'bg-destructive-text'
                     }`}
                   />
-                  <span className="hidden font-mono text-[10px] text-muted-foreground/60 sm:block">
+                  <span className="hidden text-xs text-muted-foreground sm:block">
                     {isHealthy ? 'Connected' : 'Offline'}
                   </span>
                 </div>

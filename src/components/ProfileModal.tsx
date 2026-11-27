@@ -97,8 +97,8 @@ function ProviderCard({
   const sourceDot = item.has_user_key
     ? 'bg-primary'
     : item.has_server_key
-    ? 'bg-amber-400'
-    : 'bg-rose-500';
+    ? 'bg-warning-text'
+    : 'bg-destructive-text';
 
   return (
     <div className="rounded-2xl border border-border bg-foreground/[0.02] p-4 space-y-3">
@@ -112,7 +112,7 @@ function ProviderCard({
             <p className="text-sm font-semibold text-foreground">{item.label}</p>
             <div className="mt-0.5 flex items-center gap-1.5">
               <span className={cn('h-1.5 w-1.5 rounded-full', sourceDot)} />
-              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
+              <span className=" text-[11px] text-muted-foreground/80">
                 {sourceLabel}
               </span>
             </div>
@@ -137,7 +137,7 @@ function ProviderCard({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
-            className="w-full rounded-xl border border-border bg-background pl-8 pr-9 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/50 transition-colors"
+            className="w-full rounded-xl border border-border bg-background pl-8 pr-9 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50 transition-colors"
           />
           <button
             type="button"
@@ -182,7 +182,7 @@ function ProviderCard({
       {/* Models hint */}
       <div className="flex flex-wrap gap-1.5">
         {(item.available_models ?? []).map((m) => (
-          <span key={m} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 font-mono text-[10px] text-muted-foreground/70">
+          <span key={m} className="rounded-md bg-foreground/[0.05] px-2 py-0.5 font-mono text-[11px] text-muted-foreground/70">
             {m}
           </span>
         ))}
@@ -248,7 +248,7 @@ export default function ProfileModal({ open, onClose }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-3.5">
-            <div className="glow-primary-sm flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary text-primary-foreground font-bold text-lg">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/12 text-lg font-semibold text-primary">
               {initial}
             </div>
             <div>
@@ -270,7 +270,7 @@ export default function ProfileModal({ open, onClose }: Props) {
           <section>
             <div className="mb-3 flex items-center gap-2">
               <ShieldCheck size={14} className="text-primary" />
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/80">
+              <h3 className="text-xs font-medium text-muted-foreground/80">
                 Personal API Keys
               </h3>
             </div>

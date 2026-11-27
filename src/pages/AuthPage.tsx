@@ -1,62 +1,75 @@
 /**
  * AuthPage — Login / Register screen with Google Sign-In.
  *
- * Redesigned: bold dark "data instrument" aesthetic with aurora atmosphere,
- * shadcn primitives, and a dual-mode (login / register) tab transition.
- * Business logic, modes, and handlers are unchanged.
+ * Split layout: the form on the left, and on wide screens a worked example of
+ * the product on the right (see ProductPreview) so first-time visitors learn
+ * what Vectrix does before signing up. All modes, handlers and the 429
+ * cooldown behaviour are unchanged.
  */
-import { useState, useRef, lazy, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { forgotPassword, resetPassword } from '../api/client';
-import {
-  Lock,
-  Mail,
-  User,
-  Eye,
-  EyeOff,
-  Sparkles,
-  AlertCircle,
-  CheckCircle2,
-  KeyRound,
-  RefreshCw,
-  ArrowLeft,
-  TerminalSquare,
-} from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { forgotPassword, parseApiError, resetPassword } from '../api/client';
+import { Eye, EyeOff, AlertCircle, CheckCircle2, RefreshCw, ArrowLeft, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import BrandMark from '@/components/BrandMark';
+import ProductPreview from '@/features/auth/ProductPreview';
 import { cn } from '@/lib/utils';
-import AiOrb from '@/components/AiOrb';
-import { useMagneticHover } from '@/hooks/useMagneticHover';
-import Canvas3DGuard from '@/3d/Canvas3DGuard';
-import { standardTransition } from '@/motion/variants';
-
-// The R3F hero scene (three/@react-three/fiber/drei) is heavy — keep it out
-// of AuthPage's own chunk and only fetch it if Canvas3DGuard decides to
-// render it at all (never on reduced-motion/touch/low-power/no-WebGL).
-const HeroScene = lazy(() => import('@/3d/HeroScene'));
 
 type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
 
 // Mirrors App.tsx's gating — Google Sign-In is optional, and when the client ID
-// isn't configured the entire "or continue with" block (divider + button) must
-// not render, rather than offering an option that will always fail silently.
+// isn't configured the entire "or" block (divider + button) must not render,
+// rather than offering an option that will always fail silently.
 const GOOGLE_CLIENT_ID_CONFIGURED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
-const titleByMode: Record<Mode, string> = {
-  login: 'Sign In',
-  register: 'Create Account',
-  verify: 'Verify Email',
-  forgot: 'Send Reset Link',
-  reset: 'Reset Password',
+/** Which button a rate-limit cooldown blocks: the main form submit or "Resend code". */
+type CooldownScope = 'submit' | 'resend';
+
+interface Cooldown {
+  mode: Mode;
+  scope: CooldownScope;
+  until: number; // epoch ms
+  reason: string;
+}
+
+/** 185 → "3:05", 42 → "42s". */
+const formatWait = (seconds: number): string => {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+};
+
+/** Backend 429 messages end with "Try again later." — the live timer replaces that. */
+const stripTryLater = (msg: string): string =>
+  msg.replace(/\s*(please\s+)?try again later\.?\s*$/i, '').trim();
+
+const submitLabel: Record<Mode, string> = {
+  login: 'Sign in',
+  register: 'Create account',
+  verify: 'Verify email',
+  forgot: 'Send reset code',
+  reset: 'Reset password',
+};
+
+const headingByMode: Record<Mode, string> = {
+  login: 'Sign in to Vectrix',
+  register: 'Create your account',
+  verify: 'Check your email',
+  forgot: 'Reset your password',
+  reset: 'Set a new password',
 };
 
 const AuthPage = () => {
   const { login, register, verifyOTP, resendOTP, googleLogin } = useAuth();
+  const { theme, themes } = useTheme();
+  const isDarkTheme = themes.find((t) => t.id === theme)?.dark ?? false;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectParam = searchParams.get('redirect');
@@ -78,21 +91,58 @@ const AuthPage = () => {
   const [banner, setBanner] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const setError = (text: string) => setBanner({ type: 'error', text });
   const setSuccess = (text: string) => setBanner({ type: 'success', text });
-  const clearError = () => setBanner(null);
+  const clearError = () => {
+    setBanner(null);
+    setShowPasswordHelp(false);
+  };
+  const [showPasswordHelp, setShowPasswordHelp] = useState(false);
   const reducedMotion = useReducedMotion();
 
-  const submitBtnRef = useMagneticHover<HTMLButtonElement>();
-  const googleBtnRef = useMagneticHover<HTMLDivElement>();
-  const spotlightRef = useRef<HTMLDivElement>(null);
+  // Rate-limit cooldown (HTTP 429): shows why the user is blocked and a live
+  // countdown from the server's retry_after, and disables only the blocked
+  // button in the mode it happened in (a login lockout doesn't block sign-up).
+  const [cooldown, setCooldown] = useState<Cooldown | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!cooldown) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= cooldown.until) setCooldown(null);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldown]);
+  const activeCooldown = cooldown && cooldown.mode === mode && cooldown.until > now ? cooldown : null;
+  const secondsLeft = activeCooldown ? Math.max(1, Math.ceil((activeCooldown.until - now) / 1000)) : 0;
+  const submitBlocked = activeCooldown?.scope === 'submit';
+  const resendBlocked = activeCooldown?.scope === 'resend';
 
-  const handleSpotlightMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = spotlightRef.current;
-    if (!el) return;
-    el.style.opacity = '1';
-    el.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  /**
+   * Show a failed request. For a 429 start the cooldown timer; otherwise show
+   * the backend's own message instead of a generic fallback.
+   */
+  const showRequestError = (err: unknown, scope: CooldownScope, fallback: string): string => {
+    const apiErr = parseApiError(err, fallback);
+    if (apiErr.status === 429) {
+      const wait = apiErr.retryAfter && apiErr.retryAfter > 0 ? apiErr.retryAfter : 60;
+      const t = Date.now();
+      setNow(t);
+      setCooldown({
+        mode,
+        scope,
+        until: t + wait * 1000,
+        reason: stripTryLater(apiErr.message) || 'Too many attempts.',
+      });
+      clearError();
+      return apiErr.message;
+    }
+    setError(apiErr.message || fallback);
+    return apiErr.message;
   };
-  const handleSpotlightLeave = () => {
-    if (spotlightRef.current) spotlightRef.current.style.opacity = '0';
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    clearError();
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -131,15 +181,12 @@ const AuthPage = () => {
         clearError();
       }
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        'Something went wrong. Please try again.';
-
+      const msg = showRequestError(err, 'submit', 'Something went wrong. Please try again.');
+      // A Google sign-up has no password until they set one; the API answers
+      // a generic 401 (no account enumeration), so offer both ways back in.
+      if (mode === 'login' && parseApiError(err).status === 401) setShowPasswordHelp(true);
       if (msg.includes('Unverified email')) {
         setMode('verify');
-        setError(msg);
-      } else {
-        setError(msg);
       }
     } finally {
       setIsLoading(false);
@@ -153,10 +200,7 @@ const AuthPage = () => {
       await resendOTP(email);
       setSuccess('A new verification code has been sent to your email.');
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        'Failed to resend OTP. Please try again.';
-      setError(msg);
+      showRequestError(err, 'resend', 'Failed to resend code. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -176,306 +220,290 @@ const AuthPage = () => {
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-background p-4"
-      onMouseMove={handleSpotlightMove}
-      onMouseLeave={handleSpotlightLeave}
-    >
-      <Canvas3DGuard
-        fallback={
+  const subtitle = (() => {
+    switch (mode) {
+      case 'login':
+        return 'Welcome back. Enter your details to continue.';
+      case 'register':
+        return 'Start asking questions of your own database.';
+      case 'verify':
+        return (
           <>
-            <div className="auth-blob auth-blob-1" />
-            <div className="auth-blob auth-blob-2" />
-            <div className="auth-blob auth-blob-3" />
-            <div className="pointer-events-none absolute right-[8%] top-1/2 hidden -translate-y-1/2 opacity-50 lg:block">
-              <AiOrb size="lg" />
-            </div>
+            We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
           </>
-        }
-      >
-        <HeroScene />
-      </Canvas3DGuard>
-      <div
-        ref={spotlightRef}
-        className="pointer-events-none fixed left-0 top-0 z-0 h-[280px] w-[280px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 transition-opacity duration-300"
-        style={{ background: 'radial-gradient(circle, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)' }}
-        aria-hidden="true"
-      />
+        );
+      case 'forgot':
+        return "Enter your account email and we'll send you a reset code.";
+      case 'reset':
+        return (
+          <>
+            Enter the code sent to <span className="font-medium text-foreground">{email}</span> and choose a new
+            password.
+          </>
+        );
+    }
+  })();
 
-      <div className="relative z-10 w-full max-w-[420px] animate-slide-up rounded-3xl border border-border/80 bg-popover/82 p-8 shadow-[0_40px_140px_-20px_rgba(0,0,0,0.9),0_0_0_1px_rgba(255,255,255,0.04),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl">
-        <div className="mb-7 flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[color-mix(in_srgb,var(--primary)_55%,white)] text-primary-foreground glow-primary">
-            <TerminalSquare className="h-6 w-6" strokeWidth={2.3} />
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-background">
+      <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        {/* ── Form column ─────────────────────────────────────────────── */}
+        <div className="flex min-h-full flex-col bg-card px-6 py-6 sm:px-10">
+          <div className="flex items-center gap-2.5">
+            <BrandMark className="h-7 w-7" />
+            <span className="text-[15px] font-semibold tracking-tight text-foreground">Vectrix</span>
           </div>
-          <div>
-            <h1 className="font-display text-xl font-bold tracking-tight text-foreground">Vectrix</h1>
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-primary/70">
-              Where natural language meets your schema.
-            </p>
+
+          <div className="flex flex-1 items-center justify-center py-12">
+            <div className="w-full max-w-[360px]">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={mode}
+                  initial={{ opacity: 0, y: reducedMotion ? 0 : 6 }}
+                  animate={{ opacity: 1, y: 0, transition: { duration: reducedMotion ? 0.1 : 0.2, ease: [0.16, 1, 0.3, 1] } }}
+                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                >
+                  <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">{headingByMode[mode]}</h1>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
+
+                  {banner && (
+                    <div
+                      role="alert"
+                      className={cn(
+                        'mt-6 flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm',
+                        banner.type === 'error'
+                          ? 'animate-shake border-destructive-border bg-destructive-bg text-destructive-text'
+                          : 'border-success-border bg-success-bg text-success-text',
+                      )}
+                    >
+                      {banner.type === 'error' ? (
+                        <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                      ) : (
+                        <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+                      )}
+                      <span>{banner.text}</span>
+                    </div>
+                  )}
+
+                  {showPasswordHelp && banner?.type === 'error' && mode === 'login' && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Signed up with Google? Use Sign in with Google, or{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchMode('forgot')}
+                        className="font-medium text-primary hover:underline hover:underline-offset-2"
+                      >
+                        set a password
+                      </button>{' '}
+                      with a code sent to your email.
+                    </p>
+                  )}
+
+                  {activeCooldown && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mt-6 flex items-start gap-2.5 rounded-lg border border-warning-border bg-warning-bg px-3 py-2.5 text-sm text-warning-text"
+                    >
+                      <Timer size={16} className="mt-0.5 shrink-0" />
+                      <div className="flex-1">
+                        <p className="font-medium">{activeCooldown.reason}</p>
+                        <p className="mt-0.5">
+                          For your account&apos;s security, please wait{' '}
+                          <span className="font-semibold tabular-nums">{formatWait(secondsLeft)}</span> before trying
+                          again.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+                    {mode === 'register' && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="auth-fullname">
+                          Full name <span className="font-normal text-muted-foreground">(optional)</span>
+                        </Label>
+                        <Input
+                          id="auth-fullname"
+                          type="text"
+                          placeholder="Jane Doe"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          autoComplete="name"
+                        />
+                      </div>
+                    )}
+
+                    {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="auth-email">Work email</Label>
+                        <Input
+                          id="auth-email"
+                          type="email"
+                          placeholder="you@company.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          required
+                          autoComplete="email"
+                          autoFocus
+                        />
+                      </div>
+                    )}
+
+                    {(mode === 'verify' || mode === 'reset') && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="auth-otp">Verification code</Label>
+                        <Input
+                          id="auth-otp"
+                          type="text"
+                          inputMode="numeric"
+                          className="h-11 text-center font-mono text-lg tracking-[0.4em]"
+                          placeholder="000000"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          required
+                          autoComplete="one-time-code"
+                          autoFocus
+                        />
+                      </div>
+                    )}
+
+                    {(mode === 'login' || mode === 'register' || mode === 'reset') && (
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="auth-password">{mode === 'reset' ? 'New password' : 'Password'}</Label>
+                          {mode === 'login' && (
+                            <button
+                              type="button"
+                              onClick={() => switchMode('forgot')}
+                              className="text-xs font-medium text-primary hover:underline hover:underline-offset-2"
+                            >
+                              Forgot password?
+                            </button>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            id="auth-password"
+                            type={showPassword ? 'text' : 'password'}
+                            className="pr-10"
+                            placeholder={mode === 'login' ? '' : 'At least 8 characters'}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
+                            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            tabIndex={-1}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {mode === 'register' && (
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="auth-confirm-password">Confirm password</Label>
+                        <Input
+                          id="auth-confirm-password"
+                          type={showPassword ? 'text' : 'password'}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          required
+                          autoComplete="new-password"
+                        />
+                      </div>
+                    )}
+
+                    <Button id="auth-submit" type="submit" disabled={isLoading || submitBlocked} size="lg" className="mt-2 w-full">
+                      {isLoading ? (
+                        <span
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground"
+                          aria-label="Working"
+                        />
+                      ) : submitBlocked ? (
+                        <>
+                          <Timer size={16} />
+                          Try again in {formatWait(secondsLeft)}
+                        </>
+                      ) : (
+                        submitLabel[mode]
+                      )}
+                    </Button>
+
+                    {(mode === 'verify' || mode === 'reset') && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isLoading || resendBlocked}
+                        onClick={handleResendOTP}
+                        className="w-full"
+                      >
+                        {resendBlocked ? <Timer size={16} /> : <RefreshCw size={16} />}
+                        {resendBlocked ? `Resend available in ${formatWait(secondsLeft)}` : 'Resend code'}
+                      </Button>
+                    )}
+                  </form>
+
+                  {(mode === 'login' || mode === 'register') && GOOGLE_CLIENT_ID_CONFIGURED && (
+                    <>
+                      <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+                        <span className="h-px flex-1 bg-border" />
+                        or
+                        <span className="h-px flex-1 bg-border" />
+                      </div>
+                      <div className="flex justify-center">
+                        <GoogleLogin
+                          onSuccess={handleGoogleSuccess}
+                          onError={() => setError('Google sign-in was cancelled or failed')}
+                          theme={isDarkTheme ? 'filled_black' : 'outline'}
+                          shape="rectangular"
+                          size="large"
+                          text={mode === 'login' ? 'signin_with' : 'signup_with'}
+                          width="360"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {mode === 'login' || mode === 'register' ? (
+                    <p className="mt-8 text-sm text-muted-foreground">
+                      {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+                      <button
+                        type="button"
+                        className="font-medium text-primary hover:underline hover:underline-offset-2"
+                        onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
+                      >
+                        {mode === 'login' ? 'Create one' : 'Sign in'}
+                      </button>
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="mt-8 flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      onClick={() => switchMode('login')}
+                    >
+                      <ArrowLeft size={15} />
+                      Back to sign in
+                    </button>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
           </div>
+
+          <p className="text-xs text-muted-foreground">Where natural language meets your schema.</p>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={mode}
-          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0, transition: reducedMotion ? { duration: 0.15 } : standardTransition }}
-          exit={reducedMotion ? { opacity: 0, transition: { duration: 0.15 } } : { opacity: 0, y: -8, transition: { ...standardTransition, duration: 0.22 } }}
-        >
-        {(mode === 'login' || mode === 'register') && (
-          <Tabs
-            value={mode}
-            onValueChange={(v) => {
-              setMode(v as Mode);
-              clearError();
-            }}
-            className="mb-6"
-          >
-            <TabsList>
-              <TabsTrigger id="tab-login" value="login">
-                Sign In
-              </TabsTrigger>
-              <TabsTrigger id="tab-register" value="register">
-                Create Account
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
-
-        {(mode === 'verify' || mode === 'reset') && (
-          <div className="mb-6 text-center">
-            <h2 className="font-display text-xl font-semibold text-foreground">
-              {mode === 'verify' ? 'Verify Your Email' : 'Reset Password'}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Enter the 6-digit code sent to
-              <br />
-              <strong className="font-mono text-primary">{email}</strong>
-            </p>
-          </div>
-        )}
-        {mode === 'forgot' && (
-          <div className="mb-6 text-center">
-            <h2 className="font-display text-xl font-semibold text-foreground">Forgot Password</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Enter your email to receive a password reset code.</p>
-          </div>
-        )}
-
-        {banner && (
-          <div
-            role="alert"
-            className={cn(
-              'mb-4 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm',
-              banner.type === 'error'
-                ? 'animate-shake border-destructive-border bg-destructive-bg text-destructive-text'
-                : 'border-success-border bg-success-bg text-success-text',
-            )}
-          >
-            {banner.type === 'error' ? (
-              <AlertCircle size={16} className="shrink-0" />
-            ) : (
-              <CheckCircle2 size={16} className="shrink-0" />
-            )}
-            <span>{banner.text}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {mode === 'register' && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="auth-fullname">Full Name (optional)</Label>
-              <div className="relative">
-                <User size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  id="auth-fullname"
-                  type="text"
-                  className="pl-10"
-                  placeholder="Your name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  autoComplete="name"
-                />
-              </div>
-            </div>
-          )}
-
-          {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="auth-email">Email</Label>
-              <div className="relative">
-                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  id="auth-email"
-                  type="email"
-                  className="pl-10"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
-              </div>
-            </div>
-          )}
-
-          {(mode === 'login' || mode === 'register' || mode === 'reset') && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="auth-password">{mode === 'reset' ? 'New Password' : 'Password'}</Label>
-                {mode === 'login' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('forgot');
-                      clearError();
-                    }}
-                    className="text-xs font-medium normal-case tracking-normal text-primary hover:text-primary"
-                  >
-                    Forgot password?
-                  </button>
-                )}
-              </div>
-              <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  id="auth-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="px-10"
-                  placeholder="Min. 8 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  tabIndex={-1}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/80 transition-colors hover:text-foreground/85"
-                >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {mode === 'register' && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="auth-confirm-password">Confirm Password</Label>
-              <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  id="auth-confirm-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="pl-10"
-                  placeholder="Repeat password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  autoComplete="new-password"
-                />
-              </div>
-            </div>
-          )}
-
-          {(mode === 'verify' || mode === 'reset') && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="auth-otp">Verification Code</Label>
-              <div className="relative">
-                <KeyRound size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  id="auth-otp"
-                  type="text"
-                  className="pl-10 text-center font-mono text-lg tracking-[0.35em]"
-                  placeholder="000000"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  required
-                  autoComplete="one-time-code"
-                />
-              </div>
-            </div>
-          )}
-
-          <Button
-            ref={submitBtnRef}
-            id="auth-submit"
-            type="submit"
-            disabled={isLoading}
-            size="lg"
-            className="mt-1 w-full"
-          >
-            {isLoading ? (
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-            ) : (
-              <>
-                <Sparkles size={16} />
-                {titleByMode[mode]}
-              </>
-            )}
-          </Button>
-
-          {(mode === 'verify' || mode === 'reset') && (
-            <Button type="button" variant="outline" disabled={isLoading} onClick={handleResendOTP} className="w-full">
-              <RefreshCw size={16} />
-              Resend Code
-            </Button>
-          )}
-        </form>
-
-        {(mode === 'login' || mode === 'register') && GOOGLE_CLIENT_ID_CONFIGURED && (
-          <>
-            <div className="my-6 flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.15em] text-muted-foreground/80">
-              <span className="h-px flex-1 bg-border" />
-              or continue with
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            <div ref={googleBtnRef} className="flex justify-center">
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={() => setError('Google sign-in was cancelled or failed')}
-                theme="filled_black"
-                shape="pill"
-                size="large"
-                text={mode === 'login' ? 'signin_with' : 'signup_with'}
-                width="356"
-              />
-            </div>
-          </>
-        )}
-
-        {mode === 'login' || mode === 'register' ? (
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
-            <button
-              type="button"
-              className="font-semibold text-primary hover:text-primary"
-              onClick={() => {
-                setMode(mode === 'login' ? 'register' : 'login');
-                clearError();
-              }}
-            >
-              {mode === 'login' ? 'Create one' : 'Sign in'}
-            </button>
-          </p>
-        ) : (
-          <p className="mt-6 text-center text-sm">
-            <button
-              type="button"
-              className="mx-auto flex items-center gap-2 font-semibold text-primary hover:text-primary"
-              onClick={() => {
-                setMode('login');
-                clearError();
-              }}
-            >
-              <ArrowLeft size={16} />
-              Back to Sign In
-            </button>
-          </p>
-        )}
-        </motion.div>
-        </AnimatePresence>
+        {/* ── Product explanation (wide screens) ──────────────────────── */}
+        <aside className="hidden items-center border-l border-border bg-background px-12 py-10 lg:flex xl:px-20">
+          <ProductPreview />
+        </aside>
       </div>
     </div>
   );

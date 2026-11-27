@@ -235,7 +235,7 @@ export default function TrainingPage() {
                   <Icon className={`h-4 w-4 ${color}`} />
                 </div>
                 <div>
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
+                  <p className=" text-[11px] font-medium text-muted-foreground">{label}</p>
                   {loadingStats ? (
                     <Skeleton className="mt-1 h-6 w-12 rounded-md" />
                   ) : (
@@ -252,7 +252,7 @@ export default function TrainingPage() {
       {intentEntries.length > 0 && (
         <Card>
           <CardHeader className="pb-2 pt-4 px-4">
-            <CardTitle className="font-mono text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Intent Distribution</CardTitle>
+            <CardTitle className=" text-[11px] font-medium text-muted-foreground">Intent Distribution</CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             <div className="flex flex-wrap gap-2">
@@ -300,7 +300,7 @@ export default function TrainingPage() {
               <Download className="h-4 w-4 text-primary" />
               Download Training Data
             </CardTitle>
-            <Badge variant="default" className="text-[10px] font-bold uppercase tracking-wider">Free</Badge>
+            <Badge variant="default" className="text-[11px] font-medium">Free</Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
             Download your collected query–SQL pairs as a JSONL file. Use it anywhere — Google Colab, Hugging Face, or any fine-tuning service.
@@ -345,7 +345,7 @@ export default function TrainingPage() {
               <BrainCircuit className="h-4 w-4 text-violet-text" />
               Cloud Fine-Tuning
             </CardTitle>
-            <Badge variant="destructive" className="text-[10px] font-bold uppercase tracking-wider">Paid API required</Badge>
+            <Badge variant="destructive" className="text-[11px] font-medium">Paid API required</Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
             Submits your data to Together AI and starts a managed fine-tuning job. Requires a paid Together AI API key set as{' '}
@@ -371,7 +371,7 @@ export default function TrainingPage() {
 
           {/* Model selector */}
           <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            <label className="mb-1.5 block text-[11px] font-medium text-muted-foreground">
               Base Model
             </label>
             <div className="flex flex-wrap gap-2">
@@ -386,7 +386,7 @@ export default function TrainingPage() {
                   }`}
                 >
                   <span className="text-sm font-semibold">{m.label}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">{m.note}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">{m.note}</span>
                 </button>
               ))}
             </div>
@@ -403,7 +403,7 @@ export default function TrainingPage() {
             </button>
             {showAdvanced && (
               <div className="mt-3">
-                <label htmlFor="training-max-records" className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <label htmlFor="training-max-records" className="mb-1.5 block text-[11px] font-medium text-muted-foreground">
                   Max Records
                 </label>
                 <input
@@ -437,7 +437,7 @@ export default function TrainingPage() {
             <Button
               onClick={handleStart}
               disabled={!preparedPath || starting}
-              className="bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40"
+              className="disabled:opacity-40"
             >
               {starting ? (
                 <><RefreshCw className="h-4 w-4 animate-spin" /> Submitting…</>
@@ -485,12 +485,12 @@ export default function TrainingPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="pb-2 text-left font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Job ID</th>
-                    <th className="pb-2 text-left font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Status</th>
-                    <th className="pb-2 text-left font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Model</th>
-                    <th className="pb-2 text-left font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Tokens</th>
-                    <th className="pb-2 text-left font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Created</th>
-                    <th className="pb-2 text-left font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Finished</th>
+                    <th className="pb-2 text-left text-[11px] font-medium text-muted-foreground">Job ID</th>
+                    <th className="pb-2 text-left text-[11px] font-medium text-muted-foreground">Status</th>
+                    <th className="pb-2 text-left text-[11px] font-medium text-muted-foreground">Model</th>
+                    <th className="pb-2 text-left text-[11px] font-medium text-muted-foreground">Tokens</th>
+                    <th className="pb-2 text-left text-[11px] font-medium text-muted-foreground">Created</th>
+                    <th className="pb-2 text-left text-[11px] font-medium text-muted-foreground">Finished</th>
                     <th className="pb-2" />
                   </tr>
                 </thead>
@@ -521,7 +521,7 @@ export default function TrainingPage() {
                             size="sm"
                             onClick={() => handleDeploy(job.model!)}
                             disabled={deployingId === job.model}
-                            className="h-7 bg-emerald-600 px-2.5 text-xs text-white hover:bg-emerald-700 disabled:opacity-40"
+                            className="h-7 px-2.5 text-xs disabled:opacity-40"
                           >
                             {deployingId === job.model ? (
                               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -531,7 +531,7 @@ export default function TrainingPage() {
                           </Button>
                         )}
                         {job.status === 'failed' && job.error && (
-                          <span className="font-mono text-[10px] text-destructive" title={job.error}>
+                          <span className="font-mono text-[11px] text-destructive" title={job.error}>
                             Error
                           </span>
                         )}
@@ -551,7 +551,7 @@ export default function TrainingPage() {
       {/* How it works */}
       <Card>
         <CardHeader className="pb-2 pt-4 px-4">
-          <CardTitle className="font-mono text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">How It Works</CardTitle>
+          <CardTitle className=" text-[11px] font-medium text-muted-foreground">How It Works</CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-4">
           <ol className="space-y-2 text-sm text-foreground/80">

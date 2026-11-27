@@ -99,7 +99,7 @@ export default function AddToDashboardModal({ open, onOpenChange, widget }: AddT
           <div className="space-y-4">
             {items.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Existing dashboard
                 </p>
                 <div className="max-h-48 space-y-1 overflow-auto pr-1">
@@ -129,7 +129,7 @@ export default function AddToDashboardModal({ open, onOpenChange, widget }: AddT
             )}
 
             <div className="space-y-1.5">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {items.length > 0 ? 'Or create new' : 'Create a dashboard'}
               </p>
               <Input

@@ -175,13 +175,13 @@ function RenderPanel({ template }: { template: QueryTemplate }) {
             <p className="text-xs text-warning-text">Still missing: {result.missing_params.join(', ')}</p>
           )}
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Rendered NL</p>
+            <p className="text-xs font-medium text-muted-foreground">Rendered NL</p>
             <div className="rounded-lg border border-border bg-background/60 p-3 text-sm text-foreground">
               {result.nl}
             </div>
           </div>
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Rendered SQL</p>
+            <p className="text-xs font-medium text-muted-foreground">Rendered SQL</p>
             <pre className="overflow-x-auto rounded-lg border border-border bg-background/60 p-3 font-mono text-xs text-foreground">
               {result.sql}
             </pre>
@@ -315,8 +315,8 @@ function TemplateCard({ template }: { template: QueryTemplate }) {
             />
           )}
           {expanded
-            ? <ChevronUp className="h-4 w-4 text-muted-foreground/50" />
-            : <ChevronDown className="h-4 w-4 text-muted-foreground/50" />
+            ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
+            : <ChevronDown className="h-4 w-4 text-muted-foreground" />
           }
         </div>
       </div>
@@ -346,13 +346,13 @@ function TemplateCard({ template }: { template: QueryTemplate }) {
             {activeTab === 'sql' && (
               <>
                 <div className="space-y-1">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Natural Language</p>
+                  <p className="text-xs font-medium text-muted-foreground">Natural Language</p>
                   <div className="rounded-lg border border-border bg-background/60 p-3 text-sm text-foreground">
                     {template.template_nl}
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">SQL</p>
+                  <p className="text-xs font-medium text-muted-foreground">SQL</p>
                   <pre className="overflow-x-auto custom-scrollbar rounded-lg border border-border bg-background/60 p-3 font-mono text-xs text-foreground whitespace-pre-wrap">
                     {template.template_sql}
                   </pre>
@@ -429,7 +429,7 @@ export default function TemplatesPage() {
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search templates…"
             aria-label="Search templates"

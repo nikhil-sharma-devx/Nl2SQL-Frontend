@@ -192,7 +192,7 @@ const HistoryPage = () => {
               <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">{selectedSession.title}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {selectedSession.messages.length} message{selectedSession.messages.length !== 1 ? 's' : ''}
-                <span className="mx-1.5 text-muted-foreground/55">·</span>
+                <span className="mx-1.5 text-muted-foreground">·</span>
                 Created {formatDate(selectedSession.created_at)}
               </p>
             </div>
@@ -235,7 +235,7 @@ const HistoryPage = () => {
                       <div>
                         <div className="mb-3 flex items-center gap-2">
                           <Database className="h-4 w-4 text-info-text" />
-                          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Generated SQL</span>
+                          <span className=" text-[11px] font-medium text-muted-foreground">Generated SQL</span>
                         </div>
                         <div className="overflow-hidden rounded-xl border border-border">
                           <SyntaxHighlighter language="sql" style={isLightTheme ? oneLight : atomDark} customStyle={{ margin: 0, padding: '1rem', fontSize: '0.8rem', background: 'var(--card)' }}>
@@ -247,18 +247,18 @@ const HistoryPage = () => {
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div className="rounded-xl border border-border bg-background/60 p-4">
-                        <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Dialect</p>
+                        <p className=" text-[11px] font-medium text-muted-foreground/80">Dialect</p>
                         <p className="mt-1 flex items-center gap-2 text-sm font-medium capitalize text-violet-text">
                           <span className="h-1.5 w-1.5 rounded-full bg-violet-text" />
                           {msg.response.dialect}
                         </p>
                       </div>
                       <div className="rounded-xl border border-border bg-background/60 p-4">
-                        <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Tokens Used</p>
+                        <p className=" text-[11px] font-medium text-muted-foreground/80">Tokens Used</p>
                         <p className="mt-1 font-mono text-lg font-bold text-foreground/85">{msg.response.tokens_used}</p>
                       </div>
                       <div className="rounded-xl border border-border bg-background/60 p-4">
-                        <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">Cached</p>
+                        <p className=" text-[11px] font-medium text-muted-foreground/80">Cached</p>
                         <p className="mt-1 text-sm font-medium">
                           {msg.response.cached ? (
                             <span className="flex items-center gap-1 text-violet-text"><Check className="h-4 w-4" /> Yes</span>
@@ -271,7 +271,7 @@ const HistoryPage = () => {
 
                     {msg.response.used_tables && msg.response.used_tables.length > 0 && (
                       <div>
-                        <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Tables Used</p>
+                        <p className="mb-3 text-[11px] font-medium text-muted-foreground">Tables Used</p>
                         <div className="flex flex-wrap gap-2">
                           {msg.response.used_tables.map((table) => (
                             <Badge key={table} variant="info">{table}</Badge>
@@ -282,7 +282,7 @@ const HistoryPage = () => {
 
                     {!msg.response.is_valid && (msg.response.validation_errors?.length ?? 0) > 0 && (
                       <div className="rounded-xl border border-destructive-border bg-destructive-bg p-4">
-                        <p className="mb-3 flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-widest text-destructive-text"><AlertTriangle className="h-3.5 w-3.5" /> Validation Errors</p>
+                        <p className="mb-3 flex items-center gap-2 text-[11px] font-medium text-destructive-text"><AlertTriangle className="h-3.5 w-3.5" /> Validation Errors</p>
                         <ul className="space-y-1">
                           {(msg.response.validation_errors ?? []).map((error, idx) => (
                             <li key={idx} className="flex items-start gap-2 text-sm text-destructive-text/90"><span className="text-destructive-text">•</span>{error}</li>
@@ -293,8 +293,8 @@ const HistoryPage = () => {
 
                     {msg.response.execution_result && msg.response.execution_result.length > 0 && (
                       <div>
-                        <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                          Execution Results <span className="ml-2 font-normal text-muted-foreground/55">({msg.response.execution_result.length} rows)</span>
+                        <p className="mb-3 text-[11px] font-medium text-muted-foreground">
+                          Execution Results <span className="ml-2 font-normal text-muted-foreground">({msg.response.execution_result.length} rows)</span>
                         </p>
                         <div className="overflow-x-auto custom-scrollbar rounded-xl border border-border bg-card/60">
                           <table className="w-full text-sm">
@@ -313,7 +313,7 @@ const HistoryPage = () => {
                                       {value !== null && value !== undefined ? (
                                         <span className={typeof value === 'number' ? 'text-violet-text' : 'text-primary/90'}>{String(value)}</span>
                                       ) : (
-                                        <span className="italic text-muted-foreground/55">NULL</span>
+                                        <span className="italic text-muted-foreground">NULL</span>
                                       )}
                                     </td>
                                   ))}
@@ -322,7 +322,7 @@ const HistoryPage = () => {
                             </tbody>
                           </table>
                           {msg.response.execution_result.length > 5 && (
-                            <p className="border-t border-border bg-background/60 px-4 py-2.5 font-mono text-[10px] text-muted-foreground/80">
+                            <p className="border-t border-border bg-background/60 px-4 py-2.5 font-mono text-[11px] text-muted-foreground/80">
                               +{msg.response.execution_result.length - 5} more rows
                             </p>
                           )}
@@ -400,12 +400,12 @@ const HistoryPage = () => {
                         <h3 className="truncate text-lg font-medium text-foreground transition-colors group-hover:text-info-text">{session.title}</h3>
                         <p className="mt-1 font-mono text-sm text-muted-foreground/80">
                           {session.message_count} message{session.message_count !== 1 ? 's' : ''}
-                          <span className="mx-1.5 text-muted-foreground/55">·</span>
+                          <span className="mx-1.5 text-muted-foreground">·</span>
                           {formatDate(session.updated_at)}
                         </p>
                       </div>
                     </div>
-                    <ChevronRight className="ml-4 h-5 w-5 text-muted-foreground/55 transition-all group-hover:translate-x-1 group-hover:text-info-text" />
+                    <ChevronRight className="ml-4 h-5 w-5 text-muted-foreground transition-all group-hover:translate-x-1 group-hover:text-info-text" />
                   </div>
                 </button>
                 <button

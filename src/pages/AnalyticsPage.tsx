@@ -257,14 +257,14 @@ export default function AnalyticsPage() {
             >
               <LayoutGrid className="h-4 w-4" />
               Charts
-              <span className="ml-1 rounded-full bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
+              <span className="ml-1 rounded-full bg-primary/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary">
                 {visibleCharts.size}/{CHART_OPTIONS.length}
               </span>
             </Button>
             {showChartPicker && (
               <div className="absolute right-0 top-full z-50 mt-2 w-52 rounded-xl border border-border bg-popover p-2 shadow-xl">
                 <div className="mb-1.5 flex items-center justify-between px-1">
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Visible Charts</span>
+                  <span className=" text-[11px] font-medium text-muted-foreground">Visible Charts</span>
                   <button
                     onClick={() =>
                       setVisibleCharts(
@@ -273,7 +273,7 @@ export default function AnalyticsPage() {
                           : new Set(CHART_OPTIONS.map((c) => c.id))
                       )
                     }
-                    className="font-mono text-[10px] text-primary hover:underline"
+                    className="font-mono text-[11px] text-primary hover:underline"
                   >
                     {visibleCharts.size === CHART_OPTIONS.length ? 'Hide all' : 'Show all'}
                   </button>
@@ -312,7 +312,7 @@ export default function AnalyticsPage() {
             </Button>
           ) : (
             <div className="flex items-center gap-2 rounded-lg border border-destructive-border bg-destructive-bg px-3 py-1.5">
-              <span className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-destructive-text">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-destructive-text">
                 <AlertTriangle className="h-4 w-4" /> Confirm?
               </span>
               <button onClick={handleResetAnalytics} disabled={resetting} className="rounded border border-destructive-border bg-destructive/20 px-2.5 py-1 text-xs font-medium text-destructive-text transition-colors hover:bg-destructive/40 disabled:opacity-50">
@@ -333,10 +333,10 @@ export default function AnalyticsPage() {
             <Card key={s.label} className="card-lift group p-6 transition-all duration-200 hover:border-primary/30">
               <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{s.label}</h3>
+                  <h3 className=" text-[11px] font-medium text-muted-foreground">{s.label}</h3>
                   <p className={`mt-2 font-display text-3xl font-bold transition-all ${s.accent} ${s.glow}`}>{s.value}</p>
                 </div>
-                <s.icon className="h-5 w-5 text-muted-foreground/55" />
+                <s.icon className="h-5 w-5 text-muted-foreground" />
               </div>
             </Card>
           ))}
@@ -437,15 +437,15 @@ export default function AnalyticsPage() {
           <CardContent>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="glass-card card-lift rounded-xl p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Avg Tokens Used</p>
+                <p className=" text-[11px] font-medium text-muted-foreground">Avg Tokens Used</p>
                 <p className="mt-1 font-display text-2xl font-bold text-foreground">{Math.round(summary.avg_tokens_used)}</p>
               </div>
               <div className="glass-card card-lift rounded-xl p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Cached Queries</p>
+                <p className=" text-[11px] font-medium text-muted-foreground">Cached Queries</p>
                 <p className="mt-1 font-display text-2xl font-bold text-info-text">{summary.cached_queries}</p>
               </div>
               <div className="glass-card card-lift rounded-xl p-4">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Failed Queries</p>
+                <p className=" text-[11px] font-medium text-muted-foreground">Failed Queries</p>
                 <p className="mt-1 font-display text-2xl font-bold text-destructive-text">{summary.failed_queries}</p>
               </div>
             </div>
@@ -466,19 +466,19 @@ export default function AnalyticsPage() {
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="glass-card rounded-xl p-4">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">L1 · Exact Hit %</p>
+                        <p className=" text-[11px] font-medium text-muted-foreground">L1 · Exact Hit %</p>
                         <p className="mt-1 font-display text-2xl font-bold text-primary">{(cacheStats.exact_hit_rate * 100).toFixed(1)}%</p>
                         <p className="mt-0.5 font-mono text-[11px] text-muted-foreground/70">{cacheStats.exact_hits} hits</p>
                       </div>
                       <div className="glass-card rounded-xl p-4">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">L2 · Semantic Hit %</p>
+                        <p className=" text-[11px] font-medium text-muted-foreground">L2 · Semantic Hit %</p>
                         <p className="mt-1 font-display text-2xl font-bold text-info-text">{(cacheStats.semantic_hit_rate * 100).toFixed(1)}%</p>
                         <p className="mt-0.5 font-mono text-[11px] text-muted-foreground/70">{cacheStats.semantic_hits} hits</p>
                       </div>
                     </div>
                     {/* Stacked hit-rate bar */}
                     <div>
-                      <div className="mb-1 flex justify-between font-mono text-[10px] text-muted-foreground/70">
+                      <div className="mb-1 flex justify-between font-mono text-[11px] text-muted-foreground/70">
                         <span>Overall hit rate</span>
                         <span>{(cacheStats.overall_hit_rate * 100).toFixed(1)}% of {cacheStats.total_lookups} lookups</span>
                       </div>

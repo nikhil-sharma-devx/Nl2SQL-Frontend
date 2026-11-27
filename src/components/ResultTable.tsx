@@ -47,7 +47,7 @@ const ResultTable = ({ response, editedResult }: ResultTableProps) => {
       <div className="mb-4 rounded-xl border border-destructive-border bg-destructive-bg p-3 backdrop-blur-sm">
         <div className="mb-2 flex items-center gap-2">
           <AlertCircle className="h-4 w-4 text-destructive-text" />
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-destructive-text">Execution Error</span>
+          <span className=" text-[11px] font-medium text-destructive-text">Execution Error</span>
         </div>
         <p className="mt-1 whitespace-pre-wrap break-all rounded-lg border border-destructive-border/30 bg-destructive-bg/5 p-3 font-mono text-xs text-destructive-text/90 shadow-inner">
           {displayError}
@@ -197,7 +197,7 @@ const ResultTable = ({ response, editedResult }: ResultTableProps) => {
 
   const getSortIcon = (column: string) => {
     if (!sortConfig || sortConfig.column !== column) {
-      return <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground/55" />;
+      return <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />;
     }
     if (sortConfig.direction === 'asc') {
       return <ChevronUp className="h-3.5 w-3.5 text-primary" />;
@@ -247,10 +247,10 @@ const ResultTable = ({ response, editedResult }: ResultTableProps) => {
             {typeof row[col] === 'number' ? row[col].toLocaleString() : String(row[col])}
           </span>
         ) : (
-          <span className="italic text-muted-foreground/55">NULL</span>
+          <span className="italic text-muted-foreground">NULL</span>
         )}
         {isCopied && !isNull && (
-          <span className="pointer-events-none absolute right-1.5 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-md border border-primary/30 bg-primary/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary shadow-sm">
+          <span className="pointer-events-none absolute right-1.5 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-md border border-primary/30 bg-primary/20 px-1.5 py-0.5 text-[11px] font-medium text-primary shadow-sm">
             <Check className="h-2.5 w-2.5" />
             Copied
           </span>
@@ -264,12 +264,12 @@ const ResultTable = ({ response, editedResult }: ResultTableProps) => {
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Play className="h-3.5 w-3.5 text-primary" />
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Execution Results</span>
-          <span className="font-mono text-[10px] text-muted-foreground/55">
+          <span className=" text-[11px] font-medium text-muted-foreground">Execution Results</span>
+          <span className="font-mono text-[11px] text-muted-foreground">
             ({executionResult.length} rows{response.response_time_ms ? ` · ${response.response_time_ms}ms` : ''})
           </span>
           {virtualize && (
-            <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-primary" title="Rows are virtualized for smooth scrolling">
+            <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary" title="Rows are virtualized for smooth scrolling">
               virtualized
             </span>
           )}
@@ -340,7 +340,7 @@ const ResultTable = ({ response, editedResult }: ResultTableProps) => {
               : `Showing ${startIndex + 1}–${Math.min(endIndex, sortedData.length)} of ${sortedData.length} rows`}
           </span>
           <div className="flex items-center gap-1.5 rounded-md border border-border bg-background/60 px-2 py-1">
-            <span className="font-mono text-[10px] text-muted-foreground/70">Rows</span>
+            <span className="font-mono text-[11px] text-muted-foreground/70">Rows</span>
             <select
               aria-label="Rows per page"
               value={rowsPerPage === 0 ? 'all' : String(rowsPerPage)}

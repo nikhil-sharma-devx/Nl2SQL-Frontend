@@ -31,7 +31,7 @@ const TabsList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
       ref={ref}
       role="tablist"
       className={cn(
-        "inline-flex w-full items-center gap-1 rounded-xl border border-border bg-background/60 p-1",
+        "inline-flex w-full items-center gap-0.5 rounded-lg bg-muted p-0.5",
         className,
       )}
       {...props}
@@ -55,9 +55,9 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
         aria-selected={active}
         onClick={() => ctx?.setValue(value)}
         className={cn(
-          "flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+          "flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           active
-            ? "bg-gradient-to-r from-primary/20 to-primary/20 text-foreground ring-1 ring-inset ring-primary/30"
+            ? "bg-card text-foreground shadow-[var(--shadow-sm)] ring-1 ring-border"
             : "text-muted-foreground hover:text-foreground",
           className,
         )}

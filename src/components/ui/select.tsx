@@ -10,13 +10,13 @@ import { cn } from "@/lib/utils";
  * hand-rolled per call site.
  */
 export const selectVariants = cva(
-  "rounded-lg border border-border bg-background/60 text-foreground transition-colors focus:outline-none focus:ring-1 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 [&>option]:bg-popover",
+  "rounded-lg border border-input bg-card text-foreground transition-colors focus:outline-none focus:border-primary focus:ring-3 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50 [&>option]:bg-popover",
   {
     variants: {
       uiSize: {
-        default: "h-10 px-3 py-2 text-sm",
+        default: "h-9 px-3 text-sm",
         sm: "rounded px-2 py-1.5 text-xs",
-        xs: "rounded px-1.5 py-0.5 font-mono text-[9px]",
+        xs: "rounded px-1.5 py-0.5 font-mono text-[11px]",
       },
     },
     defaultVariants: { uiSize: "default" },

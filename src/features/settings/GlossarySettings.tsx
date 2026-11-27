@@ -171,7 +171,7 @@ export default function GlossarySettings() {
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Label htmlFor={searchId} className="sr-only">Search glossary terms</Label>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             id={searchId}
             placeholder="Search terms…"

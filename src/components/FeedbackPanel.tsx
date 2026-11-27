@@ -196,7 +196,7 @@ const FeedbackPanel = ({ question, generatedSql, onSubmit, onCorrection }: Feedb
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">What went wrong?</label>
+            <label className="mb-2 block text-xs font-medium text-muted-foreground">What went wrong?</label>
             <select
               value={errorType}
               onChange={(e) => setErrorType(e.target.value)}
@@ -210,7 +210,7 @@ const FeedbackPanel = ({ question, generatedSql, onSubmit, onCorrection }: Feedb
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Correct SQL (optional)</label>
+            <label className="mb-2 block text-xs font-medium text-muted-foreground">Correct SQL (optional)</label>
             <textarea
               value={userCorrection}
               onChange={(e) => setUserCorrection(e.target.value)}
@@ -220,7 +220,7 @@ const FeedbackPanel = ({ question, generatedSql, onSubmit, onCorrection }: Feedb
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Additional Notes (optional)</label>
+            <label className="mb-2 block text-xs font-medium text-muted-foreground">Additional Notes (optional)</label>
             <div className="relative">
               <MessageSquare className="absolute left-3 top-3 h-4 w-4 text-muted-foreground/80" />
               <textarea

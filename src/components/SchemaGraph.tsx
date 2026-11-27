@@ -51,13 +51,13 @@ const TableNode = ({ data, selected }: { data: any; selected: boolean }) => {
     <div
       className={`w-64 overflow-hidden rounded-xl border font-sans text-sm backdrop-blur-xl transition-all ${
         selected
-          ? 'border-violet-500 shadow-[0_0_20px] shadow-violet-500/40'
+          ? 'border-primary ring-2 ring-primary/30'
           : isHighlighted
-          ? 'border-primary shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_40%,transparent)] ring-2 ring-primary/50'
+          ? 'border-primary ring-2 ring-primary/20'
           : 'shadow-depth-2 border-border'
       } bg-popover/95`}
     >
-      <Handle type="target" position={Position.Left} className="h-4 w-2 rounded-sm border-none bg-violet-500" />
+      <Handle type="target" position={Position.Left} className="h-4 w-2 rounded-sm border-none bg-primary" />
 
       <div
         className={`flex items-center justify-between border-b px-4 py-2 ${
@@ -72,10 +72,10 @@ const TableNode = ({ data, selected }: { data: any; selected: boolean }) => {
           <div key={col.name} className="flex items-center justify-between rounded px-2 py-1 text-xs hover:bg-foreground/5">
             <div className="flex items-center gap-1.5">
               <span className={col.primary_key ? 'font-bold text-warning-text' : 'text-foreground/85'}>{col.name}</span>
-              {col.primary_key && <span className="text-[10px] text-warning-text/80">(PK)</span>}
-              {col.foreign_key && <span className="text-[10px] text-violet-text/80">(FK)</span>}
+              {col.primary_key && <span className="text-[11px] text-warning-text/80">(PK)</span>}
+              {col.foreign_key && <span className="text-[11px] text-violet-text/80">(FK)</span>}
             </div>
-            <span className="font-mono text-[10px] text-muted-foreground/80">{col.data_type.split('(')[0]}</span>
+            <span className="font-mono text-[11px] text-muted-foreground/80">{col.data_type.split('(')[0]}</span>
           </div>
         ))}
       </div>
@@ -247,7 +247,7 @@ export default function SchemaGraph({ highlightedTables = [] }: SchemaGraphProps
             <span className="flex-1 text-xs">{staleWarning}</span>
             <button
               onClick={() => refetch()}
-              className="shrink-0 rounded bg-warning-text/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-warning-text transition-colors hover:bg-warning-text/20"
+              className="shrink-0 rounded bg-warning-text/10 px-2 py-1 text-[11px] font-medium text-warning-text transition-colors hover:bg-warning-text/20"
             >
               Retry
             </button>
@@ -346,7 +346,7 @@ export default function SchemaGraph({ highlightedTables = [] }: SchemaGraphProps
                     {nodes.length} table{nodes.length !== 1 ? 's' : ''} · {edges.length} relation{edges.length !== 1 ? 's' : ''}
                   </span>
                 </h3>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">Press Esc or click outside to close</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">Press Esc or click outside to close</p>
               </div>
               {renderGraphContent(true)}
             </div>

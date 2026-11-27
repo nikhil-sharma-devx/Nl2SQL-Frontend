@@ -101,7 +101,7 @@ function PinnedTablesSection() {
       <CardContent className="space-y-4">
         {/* Add form */}
         <div className="rounded-xl border border-border bg-background/50 p-4 space-y-3">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Pin a Table</p>
+          <p className="text-xs font-medium text-muted-foreground">Pin a Table</p>
           <div className="flex gap-2">
             <Input
               placeholder="Table name *"
@@ -651,11 +651,11 @@ const SchemaPage = () => {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="glass-card card-lift rounded-xl p-4 cursor-default">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Chunks Stored</p>
+                <p className=" text-[11px] font-medium text-muted-foreground">Chunks Stored</p>
                 <p className="mt-1 font-display text-3xl font-bold text-foreground">{status?.chunks_stored || 0}</p>
               </div>
               <div className="glass-card card-lift rounded-xl p-4 cursor-default">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Vector Store</p>
+                <p className=" text-[11px] font-medium text-muted-foreground">Vector Store</p>
                 <div className="mt-1 flex items-center gap-2">
                   {status?.vector_store_ready ? (
                     <><Check className="h-5 w-5 text-primary" /><span className="font-medium text-primary">Ready</span></>

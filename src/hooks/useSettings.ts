@@ -13,6 +13,8 @@ export interface UserSettings {
   data_retention: 'forever' | '30d' | '7d' | 'none';
   font_size: 'small' | 'medium' | 'large';
   ui_density: 'compact' | 'comfortable' | 'spacious';
+  /** Send up to 20 result rows to the model to write a plain-English answer. */
+  answer_summary_enabled: boolean;
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -27,6 +29,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   data_retention: 'forever',
   font_size: 'medium',
   ui_density: 'comfortable',
+  answer_summary_enabled: true,
 };
 
 export function useSettings() {

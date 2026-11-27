@@ -53,6 +53,10 @@ export interface paths {
         /**
          * Authenticate with email and password
          * @description Validate credentials and return a JWT.
+         *
+         *     Brute-force protection: refused up front while the account's or the IP's
+         *     failure bucket is empty; every bad password spends a token from both; a
+         *     successful login refills the account bucket.
          */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
@@ -820,6 +824,46 @@ export interface paths {
         put?: never;
         /** Set a connection as the active/default connection */
         post: operations["select_connection_api_v1_connections__connection_id__select_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which tables the AI may use and which columns are restricted
+         * @description Owner only. `allowed_tables: null` allows every table. Restricted columns (written `table.column`) are hidden from the model, rejected in SQL wherever they appear, and redacted from results. Applies to every member using the connection, on every execution path.
+         */
+        put: operations["update_connection_policy_api_v1_connections__connection_id__policy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share a connection into a workspace, or make it private
+         * @description Owner only, and the owner must be an admin of the target workspace.
+         */
+        put: operations["share_connection_api_v1_connections__connection_id__workspace_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2464,6 +2508,292 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List workspaces you belong to */
+        get: operations["list_workspaces_api_v1_workspaces_get"];
+        put?: never;
+        /** Create a workspace */
+        post: operations["create_workspace_api_v1_workspaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your pending invitations (drives the in-app notification) */
+        get: operations["my_invitations_api_v1_workspaces_invitations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/invitations/{invitation_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept an invitation and join the workspace */
+        post: operations["accept_invitation_api_v1_workspaces_invitations__invitation_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/invitations/{invitation_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline an invitation */
+        post: operations["decline_invitation_api_v1_workspaces_invitations__invitation_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People you can invite
+         * @description Verified, active accounts on your email domain (everyone on the same domain counts as one company), filtered by `q`. A `q` that is a full email address also matches that exact account on any domain. Admins see every account. Pass `workspace_id` to mark who is already a member or invited.
+         */
+        get: operations["directory_api_v1_workspaces_directory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Members and shared connections */
+        get: operations["get_workspace_api_v1_workspaces__workspace_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a workspace (admin) */
+        delete: operations["delete_workspace_api_v1_workspaces__workspace_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename a workspace (admin) */
+        patch: operations["rename_workspace_api_v1_workspaces__workspace_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a verified Vectrix account by email (admin)
+         * @description The person joins only after accepting the invitation in the app.
+         */
+        post: operations["invite_member_api_v1_workspaces__workspace_id__invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a pending invitation (admin) */
+        delete: operations["cancel_invitation_api_v1_workspaces__workspace_id__invitations__invitation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a member (admin), or leave (yourself) */
+        delete: operations["remove_member_api_v1_workspaces__workspace_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change a member's role (admin) */
+        patch: operations["change_member_role_api_v1_workspaces__workspace_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/glossary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace glossary terms (members) */
+        get: operations["list_workspace_glossary_api_v1_workspaces__workspace_id__glossary_get"];
+        put?: never;
+        /** Add a workspace glossary term (editor) */
+        post: operations["create_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/glossary/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a workspace glossary term (editor) */
+        delete: operations["delete_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit a workspace glossary term (editor) */
+        patch: operations["update_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary__entry_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List and search every account */
+        get: operations["list_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A user's chats, connections and teams */
+        get: operations["get_user_api_v1_admin_users__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Deactivate or reactivate an account */
+        patch: operations["set_user_status_api_v1_admin_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/chats/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read any user's chat */
+        get: operations["get_user_chat_api_v1_admin_users__user_id__chats__session_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete any user's chat */
+        delete: operations["delete_user_chat_api_v1_admin_users__user_id__chats__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete any user's database connection */
+        delete: operations["delete_user_connection_api_v1_admin_users__user_id__connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/workspaces/{workspace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete any workspace */
+        delete: operations["delete_workspace_api_v1_admin_workspaces__workspace_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2570,6 +2900,137 @@ export interface components {
             } | null;
             /** Follow Up Questions */
             follow_up_questions?: string[];
+            /** Answer */
+            answer?: string | null;
+            /** Assumptions */
+            assumptions?: string[];
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Confidence Reasons */
+            confidence_reasons?: string[];
+        };
+        /** AdminChatMessageOut */
+        AdminChatMessageOut: {
+            /** Id */
+            id: number;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+            /** Question */
+            question: string;
+            /** Sql */
+            sql: string | null;
+            /** Is Valid */
+            is_valid: boolean | null;
+            /** Message */
+            message: string | null;
+            /** Execution Error */
+            execution_error: string | null;
+            /** Row Count */
+            row_count: number | null;
+            /** Execution Result */
+            execution_result: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Answer */
+            answer: string | null;
+            /** Confidence */
+            confidence: string | null;
+        };
+        /** AdminChatOut */
+        AdminChatOut: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Messages */
+            messages: components["schemas"]["AdminChatMessageOut"][];
+        };
+        /** AdminSessionOut */
+        AdminSessionOut: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Message Count */
+            message_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminUserDetailOut */
+        AdminUserDetailOut: {
+            user: components["schemas"]["AdminUserOut"];
+            /** Sessions */
+            sessions: components["schemas"]["AdminSessionOut"][];
+            /** Connections */
+            connections: {
+                [key: string]: unknown;
+            }[];
+            /** Workspaces */
+            workspaces: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** AdminUserList */
+        AdminUserList: {
+            /** Items */
+            items: components["schemas"]["AdminUserOut"][];
+            /** Total */
+            total: number;
+        };
+        /** AdminUserOut */
+        AdminUserOut: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Verified */
+            is_verified: boolean;
+            /** Auth Provider */
+            auth_provider: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Chat Count */
+            chat_count: number;
+            /** Connection Count */
+            connection_count: number;
+            /** Workspace Count */
+            workspace_count: number;
+        };
+        /** AdminUserStatusUpdate */
+        AdminUserStatusUpdate: {
+            /**
+             * Is Active
+             * @description false locks the account out immediately
+             */
+            is_active: boolean;
         };
         /** AnalyticsSummary */
         AnalyticsSummary: {
@@ -2823,6 +3284,49 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Access
+             * @description owner, or your role in the sharing workspace
+             * @default owner
+             */
+            access: string;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Workspace Name */
+            workspace_name?: string | null;
+            /**
+             * Owner Email
+             * @description Set only for connections shared with you
+             */
+            owner_email?: string | null;
+            /**
+             * Allowed Tables
+             * @description Tables the AI may use (null = every table)
+             */
+            allowed_tables?: string[] | null;
+            /**
+             * Restricted Columns
+             * @description table.column entries whose values never leave the database
+             */
+            restricted_columns?: string[];
+        };
+        /** ConnectionPolicyUpdate */
+        ConnectionPolicyUpdate: {
+            /**
+             * Allowed Tables
+             * @description null = allow every table
+             */
+            allowed_tables?: string[] | null;
+            /** Restricted Columns */
+            restricted_columns?: string[];
+        };
+        /** ConnectionShareUpdate */
+        ConnectionShareUpdate: {
+            /**
+             * Workspace Id
+             * @description Workspace to share into; null to make it private
+             */
+            workspace_id?: string | null;
         };
         /** ConnectionTestResponse */
         ConnectionTestResponse: {
@@ -3038,6 +3542,20 @@ export interface components {
             deployed: boolean;
             /** Active Model */
             active_model: string;
+        };
+        /** DirectoryUserOut */
+        DirectoryUserOut: {
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            /**
+             * Status
+             * @description 'member' or 'invited' for the given workspace
+             */
+            status?: string | null;
         };
         /**
          * ExecuteRequest
@@ -3416,6 +3934,43 @@ export interface components {
             count: number;
         };
         /**
+         * InvitationCreate
+         * @example {
+         *       "email": "ana@company.com",
+         *       "role": "member"
+         *     }
+         */
+        InvitationCreate: {
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+        };
+        /** InvitationOut */
+        InvitationOut: {
+            /** Id */
+            id: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Workspace Name */
+            workspace_name: string;
+            /** Role */
+            role: string;
+            /** Invitee User Id */
+            invitee_user_id: string;
+            /** Invitee Email */
+            invitee_email: string;
+            /** Invitee Name */
+            invitee_name: string | null;
+            /** Invited By Email */
+            invited_by_email: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * LLMConfigResponse
          * @description Current LLM configuration response.
          */
@@ -3457,7 +4012,7 @@ export interface components {
             /**
              * Model
              * @description Model name to use with the provider.
-             * @example llama3-70b-8192
+             * @example openai/gpt-oss-120b
              */
             model: string;
         };
@@ -3550,6 +4105,27 @@ export interface components {
         MarkUsedResponse: {
             /** Marked Count */
             marked_count: number;
+        };
+        /** MemberOut */
+        MemberOut: {
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Role */
+            role: string;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+        };
+        /** MemberRoleUpdate */
+        MemberRoleUpdate: {
+            /** Role */
+            role: string;
         };
         /** MetricCreate */
         MetricCreate: {
@@ -3936,6 +4512,26 @@ export interface components {
              */
             follow_up_questions?: string[];
             /**
+             * Answer
+             * @description One-to-two sentence plain-English answer written from the executed rows. Null when the query wasn't executed, returned no rows, or the user turned answer summaries off.
+             */
+            answer?: string | null;
+            /**
+             * Assumptions
+             * @description Interpretation choices the model made (how vague terms, date ranges or metrics were defined), in plain English.
+             */
+            assumptions?: string[];
+            /**
+             * Confidence
+             * @description Evidence-based trust level computed from validation, self-correction, execution and empty-result outcomes (not the model's opinion).
+             */
+            confidence?: ("high" | "medium" | "low") | null;
+            /**
+             * Confidence Reasons
+             * @description Plain-English reasons behind a medium or low confidence.
+             */
+            confidence_reasons?: string[];
+            /**
              * Intent Type
              * @description Type of query intent (aggregation, filtering, join, etc.).
              */
@@ -4070,6 +4666,12 @@ export interface components {
              */
             parent_child_chunking_enabled: boolean;
             /**
+             * Sample Values Enabled
+             * @description Index distinct values of low-cardinality columns (applies on next sync).
+             * @default false
+             */
+            sample_values_enabled: boolean;
+            /**
              * Hyde Enabled
              * @description P5 — HyDE hypothetical-document embedding.
              */
@@ -4107,6 +4709,8 @@ export interface components {
             few_shot_top_k?: number | null;
             /** Parent Child Chunking Enabled */
             parent_child_chunking_enabled?: boolean | null;
+            /** Sample Values Enabled */
+            sample_values_enabled?: boolean | null;
             /** Hyde Enabled */
             hyde_enabled?: boolean | null;
             /** Adaptive Top K Enabled */
@@ -4666,6 +5270,14 @@ export interface components {
             } | null;
             /** Follow Up Questions */
             follow_up_questions?: unknown[];
+            /** Answer */
+            answer?: string | null;
+            /** Assumptions */
+            assumptions?: string[];
+            /** Confidence */
+            confidence?: string | null;
+            /** Confidence Reasons */
+            confidence_reasons?: string[];
         };
         /**
          * SessionSummary
@@ -4705,6 +5317,8 @@ export interface components {
             font_size?: string | null;
             /** Ui Density */
             ui_density?: string | null;
+            /** Answer Summary Enabled */
+            answer_summary_enabled?: boolean | null;
         };
         /** SettingsResponse */
         SettingsResponse: {
@@ -4730,6 +5344,12 @@ export interface components {
             font_size: string;
             /** Ui Density */
             ui_density: string;
+            /**
+             * Answer Summary Enabled
+             * @description Send up to 20 executed result rows to the model to write a one-sentence answer. Turn off to keep result data out of the LLM entirely.
+             * @default true
+             */
+            answer_summary_enabled: boolean;
         };
         /** ShareCreate */
         ShareCreate: {
@@ -4765,6 +5385,19 @@ export interface components {
         ShareEmailRequest: {
             /** To Email */
             to_email: string;
+        };
+        /** SharedConnectionOut */
+        SharedConnectionOut: {
+            /** Connection Id */
+            connection_id: string;
+            /** Name */
+            name: string;
+            /** Db Type */
+            db_type: string;
+            /** Owner User Id */
+            owner_user_id: string;
+            /** Owner Email */
+            owner_email: string;
         };
         /**
          * SharedSnapshot
@@ -5113,6 +5746,87 @@ export interface components {
             row_count: number;
             /** Error */
             error?: string | null;
+        };
+        /** WorkspaceCreate */
+        WorkspaceCreate: {
+            /** Name */
+            name: string;
+        };
+        /** WorkspaceDetailOut */
+        WorkspaceDetailOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Members */
+            members: components["schemas"]["MemberOut"][];
+            /** Connections */
+            connections: components["schemas"]["SharedConnectionOut"][];
+            /**
+             * Pending Invitations
+             * @description Visible to admins only
+             */
+            pending_invitations?: components["schemas"]["InvitationOut"][];
+        };
+        /** WorkspaceGlossaryIn */
+        WorkspaceGlossaryIn: {
+            /** Term */
+            term: string;
+            /** Definition */
+            definition: string;
+        };
+        /** WorkspaceGlossaryOut */
+        WorkspaceGlossaryOut: {
+            /** Id */
+            id: number;
+            /** Term */
+            term: string;
+            /** Definition */
+            definition: string;
+            /** Author User Id */
+            author_user_id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** WorkspaceGlossaryPatch */
+        WorkspaceGlossaryPatch: {
+            /** Term */
+            term?: string | null;
+            /** Definition */
+            definition?: string | null;
+        };
+        /** WorkspaceOut */
+        WorkspaceOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+            /** Member Count */
+            member_count: number;
+            /** Shared Connection Count */
+            shared_connection_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** WorkspaceRename */
+        WorkspaceRename: {
+            /** Name */
+            name: string;
         };
     };
     responses: never;
@@ -6531,6 +7245,76 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_connection_policy_api_v1_connections__connection_id__policy_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_connection_api_v1_connections__connection_id__workspace_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionShareUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -10114,6 +10898,749 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MetricPreviewResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspaces_api_v1_workspaces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"][];
+                };
+            };
+        };
+    };
+    create_workspace_api_v1_workspaces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_invitations_api_v1_workspaces_invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationOut"][];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_workspaces_invitations__invitation_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_invitation_api_v1_workspaces_invitations__invitation_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    directory_api_v1_workspaces_directory_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                workspace_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryUserOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_workspace_api_v1_workspaces__workspace_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_workspace_api_v1_workspaces__workspace_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_workspace_api_v1_workspaces__workspace_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_member_api_v1_workspaces__workspace_id__invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_invitation_api_v1_workspaces__workspace_id__invitations__invitation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_workspaces__workspace_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_member_role_api_v1_workspaces__workspace_id__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspace_glossary_api_v1_workspaces__workspace_id__glossary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGlossaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceGlossaryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGlossaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_workspace_glossary_entry_api_v1_workspaces__workspace_id__glossary__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceGlossaryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceGlossaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_api_v1_admin_users__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_user_status_api_v1_admin_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_chat_api_v1_admin_users__user_id__chats__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_chat_api_v1_admin_users__user_id__chats__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_connection_api_v1_admin_users__user_id__connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_workspace_api_v1_admin_workspaces__workspace_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

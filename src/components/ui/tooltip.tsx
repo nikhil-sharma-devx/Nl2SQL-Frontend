@@ -20,7 +20,7 @@ const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        'glass-strong z-[110] max-w-64 rounded-lg px-3 py-2 text-xs leading-relaxed text-foreground/90 shadow-depth-2 animate-fade-in',
+        'z-[110] max-w-64 rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-relaxed text-background shadow-[var(--shadow-md)] animate-fade-in',
         'data-[state=closed]:animate-none',
         className,
       )}

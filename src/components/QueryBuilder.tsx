@@ -356,7 +356,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
     return (
       <div className="flex h-full w-full flex-col gap-4 rounded-2xl glass-panel p-6">
         <div className="flex items-center gap-2.5">
-          <SlidersHorizontal className="h-4 w-4 text-muted-foreground/50" />
+          <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
           <Skeleton className="h-4 w-40" />
         </div>
         <div className="space-y-2">
@@ -411,22 +411,22 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
                     ? 'text-primary'
                     : step.id < currentStep
                     ? 'text-muted-foreground hover:text-foreground cursor-pointer'
-                    : 'text-muted-foreground/40 cursor-default pointer-events-none'
+                    : 'text-muted-foreground cursor-default pointer-events-none'
                 )}
               >
                 <span
                   className={cn(
-                    'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors',
+                    'flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold transition-colors',
                     currentStep === step.id
                       ? 'bg-primary text-primary-foreground'
                       : step.id < currentStep
                       ? 'bg-primary/20 text-primary'
-                      : 'bg-foreground/[0.06] text-muted-foreground/50'
+                      : 'bg-foreground/[0.06] text-muted-foreground'
                   )}
                 >
                   {step.id < currentStep ? <Check className="h-2.5 w-2.5" /> : step.id}
                 </span>
-                <span className="hidden @[480px]:inline font-mono text-[9px] font-bold uppercase tracking-wider">
+                <span className="hidden @[480px]:inline text-[11px] font-medium">
                   {step.label}
                 </span>
               </button>
@@ -445,7 +445,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
         {currentStep === 1 && (
           <div className="space-y-3">
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 mb-1">
+              <p className=" text-[11px] font-medium text-muted-foreground/80 mb-1">
                 Select Primary Table
               </p>
               <p className="text-xs text-muted-foreground/60 mb-3">
@@ -453,14 +453,14 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
               </p>
             </div>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50 pointer-events-none" />
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground pointer-events-none" />
               <input
                 type="text"
                 aria-label="Search tables"
                 placeholder="Search tables…"
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background/50 py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/20"
+                className="w-full rounded-lg border border-border bg-background/50 py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/20"
               />
             </div>
             {(() => {
@@ -484,7 +484,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
                     >
                       <span className="text-sm font-semibold break-all leading-snug">{t.name}</span>
                       <div className="flex shrink-0 items-center gap-2 ml-3">
-                        <span className="font-mono text-[9px] text-muted-foreground/60 whitespace-nowrap">
+                        <span className="font-mono text-[11px] text-muted-foreground/60 whitespace-nowrap">
                           {t.columns.length} col{t.columns.length !== 1 ? 's' : ''}
                         </span>
                         {primaryTable === t.name && (
@@ -503,7 +503,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
         {currentStep === 2 && (
           <div className="space-y-3">
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 mb-1">
+              <p className=" text-[11px] font-medium text-muted-foreground/80 mb-1">
                 Select Connected Tables
               </p>
               <p className="text-xs text-muted-foreground/60 mb-3">
@@ -517,14 +517,14 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
             ) : (
               <>
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50 pointer-events-none" />
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                   <input
                     type="text"
                     aria-label="Search joinable tables"
                     placeholder="Search joinable tables…"
                     value={joinSearch}
                     onChange={(e) => setJoinSearch(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background/50 py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary/20"
+                    className="w-full rounded-lg border border-border bg-background/50 py-1.5 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/20"
                   />
                 </div>
                 {(() => {
@@ -558,7 +558,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
                               </div>
                               <span className="text-sm font-semibold break-all leading-snug">{tableName}</span>
                             </div>
-                            <span className="font-mono text-[9px] text-muted-foreground/60 shrink-0 ml-3 whitespace-nowrap">
+                            <span className="font-mono text-[11px] text-muted-foreground/60 shrink-0 ml-3 whitespace-nowrap">
                               {tableObj?.columns.length ?? 0} cols
                             </span>
                           </button>
@@ -570,7 +570,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
               </>
             )}
             {joinedTables.size > 0 && (
-              <p className="text-[10px] text-muted-foreground/60 pt-1">
+              <p className="text-[11px] text-muted-foreground/60 pt-1">
                 {joinedTables.size} table{joinedTables.size !== 1 ? 's' : ''} will be joined to <span className="font-semibold text-foreground/70">{primaryTable}</span>.
               </p>
             )}
@@ -581,7 +581,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
         {currentStep === 3 && (
           <div className="space-y-3">
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 mb-1">
+              <p className=" text-[11px] font-medium text-muted-foreground/80 mb-1">
                 Choose Columns &amp; Aggregations
               </p>
               <p className="text-xs text-muted-foreground/60 mb-3">
@@ -655,7 +655,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 mb-1">
+                <p className=" text-[11px] font-medium text-muted-foreground/80 mb-1">
                   Filter Rows (WHERE)
                 </p>
                 <p className="text-xs text-muted-foreground/60">
@@ -667,7 +667,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
                 variant="outline"
                 size="sm"
                 onClick={addFilter}
-                className="h-7 gap-1 px-2 text-[10px] font-bold uppercase tracking-wider shrink-0"
+                className="h-7 gap-1 px-2 text-[11px] font-medium shrink-0"
               >
                 <Plus className="h-3 w-3" /> Add Filter
               </Button>
@@ -747,7 +747,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
           <div className="space-y-5">
             {/* Sort Order */}
             <div className="space-y-2">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+              <p className=" text-[11px] font-medium text-muted-foreground/80">
                 Sort Order (ORDER BY)
               </p>
               <div className="flex gap-2">
@@ -791,7 +791,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
 
             {/* Limit */}
             <div className="space-y-2">
-              <label htmlFor="builder-limit-input" className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+              <label htmlFor="builder-limit-input" className=" text-[11px] font-medium text-muted-foreground/80">
                 Row Limit
               </label>
               <input
@@ -828,7 +828,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
               </Button>
             </div>
             {!canRunQuery && (
-              <p className="text-center text-[10px] text-muted-foreground/50">
+              <p className="text-center text-[11px] text-muted-foreground">
                 Select at least one column (Step 3) to enable query execution.
               </p>
             )}
@@ -846,12 +846,12 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
             size="sm"
             disabled={currentStep === 1}
             onClick={() => setCurrentStep((s) => Math.max(1, s - 1))}
-            className="h-7 gap-1 px-3 text-[10px] font-bold uppercase tracking-wider"
+            className="h-7 gap-1 px-3 text-[11px] font-medium"
           >
             <ChevronLeft className="h-3 w-3" /> Back
           </Button>
 
-          <span className="font-mono text-[9px] text-muted-foreground/50">
+          <span className="font-mono text-[11px] text-muted-foreground">
             Step {currentStep} of {STEPS.length}
           </span>
 
@@ -861,7 +861,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
             size="sm"
             disabled={currentStep === STEPS.length}
             onClick={() => setCurrentStep((s) => Math.min(STEPS.length, s + 1))}
-            className="h-7 gap-1 px-3 text-[10px] font-bold uppercase tracking-wider"
+            className="h-7 gap-1 px-3 text-[11px] font-medium"
           >
             Next <ChevronRight className="h-3 w-3" />
           </Button>
@@ -873,12 +873,12 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
           onClick={() => setPreviewOpen((o) => !o)}
           className="flex w-full items-center justify-between border-t border-border/60 bg-foreground/[0.015] px-4 py-2 text-left transition-colors hover:bg-foreground/[0.03]"
         >
-          <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60">
+          <span className=" text-[11px] font-medium text-muted-foreground/60">
             Preview SQL
           </span>
           {previewOpen
-            ? <ChevronUp className="h-3 w-3 text-muted-foreground/50" />
-            : <ChevronDown className="h-3 w-3 text-muted-foreground/50" />
+            ? <ChevronUp className="h-3 w-3 text-muted-foreground" />
+            : <ChevronDown className="h-3 w-3 text-muted-foreground" />
           }
         </button>
 
@@ -886,7 +886,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
         {previewOpen && (
           <div className="space-y-2.5 px-4 pb-4 pt-2">
             <div className="space-y-1">
-              <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60">
+              <span className=" text-[11px] font-medium text-muted-foreground/60">
                 Question (AI Prompt)
               </span>
               <p className="rounded-lg border border-border/40 bg-background/30 px-3 py-2 text-xs text-foreground/85 select-all leading-relaxed max-h-14 overflow-y-auto custom-scrollbar">
@@ -894,10 +894,10 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
               </p>
             </div>
             <div className="space-y-1">
-              <span className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60">
+              <span className=" text-[11px] font-medium text-muted-foreground/60">
                 SQL Statement
               </span>
-              <pre className="rounded-lg border border-border/40 bg-background/30 px-3 py-2 text-[10px] text-info-text font-mono select-all overflow-x-auto custom-scrollbar leading-normal max-h-24">
+              <pre className="rounded-lg border border-border/40 bg-background/30 px-3 py-2 text-[11px] text-info-text font-mono select-all overflow-x-auto custom-scrollbar leading-normal max-h-24">
                 {sql || '-- Select a table and columns to build a query'}
               </pre>
             </div>

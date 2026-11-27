@@ -88,7 +88,7 @@ export function SchemaExplanationDialog({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
       {children}
     </p>
   );

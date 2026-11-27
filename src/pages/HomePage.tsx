@@ -57,7 +57,6 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { useMagneticHover } from '@/hooks/useMagneticHover';
 import { useRevealOnScroll } from '@/hooks/useRevealOnScroll';
 
 interface SavedQueryLite {
@@ -101,7 +100,6 @@ export default function HomePage() {
   const { user } = useAuth();
   const { connections, activeConnection } = useConnections();
   const { openPalette } = useCommandPalette();
-  const newQueryBtnRef = useMagneticHover<HTMLButtonElement>();
   const quickActionsRef = useRevealOnScroll<HTMLDivElement>();
 
   const { data: usage } = useQuery({
@@ -279,7 +277,7 @@ export default function HomePage() {
         >
           <Search className="h-4 w-4 shrink-0" />
           <span className="flex-1">Search anything…</span>
-          <kbd className="shrink-0 rounded border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground/70">
+          <kbd className="shrink-0 rounded border border-border px-1 font-sans text-[11px] text-muted-foreground">
             Ctrl K
           </kbd>
         </button>
@@ -296,10 +294,7 @@ export default function HomePage() {
       {/* ── Quick actions — "New query" leads, everything else recedes ───── */}
       <div ref={quickActionsRef} className="reveal reveal-stagger flex flex-wrap items-center gap-3">
         <Button
-          ref={newQueryBtnRef}
-          variant="gradient"
           size="lg"
-          className="glow-primary-sm"
           onClick={() => navigate('/query', { state: { newChat: true } })}
         >
           <SquarePen /> New query
@@ -352,9 +347,9 @@ export default function HomePage() {
                   const Icon = item.icon;
                   return (
                     <li key={item.key} className="flex min-w-0 items-start gap-2.5 rounded-lg px-1.5 py-2 text-sm">
-                      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
+                      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-foreground/85">{item.text}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground/50">{item.time}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{item.time}</span>
                     </li>
                   );
                 })}
@@ -504,7 +499,7 @@ function ContinueColumn({
   return (
     <div className="min-w-0">
       <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">
+        <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground/70">
           <Icon className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{title}</span>
         </p>
         <button
@@ -521,7 +516,7 @@ function ContinueColumn({
           ))}
         </div>
       ) : items.length === 0 ? (
-        <p className="px-1 py-2 text-xs text-muted-foreground/50">Nothing here yet.</p>
+        <p className="px-1 py-2 text-xs text-muted-foreground">Nothing here yet.</p>
       ) : (
         <div className="space-y-0.5">
           {items.map((item) => (
@@ -532,7 +527,7 @@ function ContinueColumn({
             >
               <span className="min-w-0 flex-1 truncate text-sm text-foreground/85">{item.label}</span>
               {item.meta && (
-                <Badge variant="secondary" className="shrink-0 text-[10px] normal-case tracking-normal">
+                <Badge variant="secondary" className="shrink-0 text-[11px] normal-case tracking-normal">
                   {item.meta}
                 </Badge>
               )}

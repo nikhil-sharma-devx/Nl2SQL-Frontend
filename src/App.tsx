@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -25,6 +25,8 @@ const MetricsPage = lazy(() => import('./pages/MetricsPage'));
 const TrainingPage = lazy(() => import('./pages/TrainingPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const TemplatesPage = lazy(() => import('./pages/TemplatesPage'));
+const TeamPage = lazy(() => import('./pages/TeamPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 const SharedQueryView = lazy(() => import('./pages/SharedQueryView'));
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
@@ -52,6 +54,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (isAuthenticated) return <>{children}</>;
   const redirect = encodeURIComponent(location.pathname + location.search);
   return <Navigate to={`/auth?redirect=${redirect}`} replace />;
+}
+
+/** Sends non-admins home; the backend enforces the same rule on every endpoint. */
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return user?.is_admin ? <>{children}</> : <Navigate to="/" replace />;
 }
 
 function AppRoutes() {
@@ -86,7 +94,10 @@ function AppRoutes() {
           <Route path="schedules" element={<SchedulesPage />} />
           <Route path="metrics" element={<MetricsPage />} />
           <Route path="templates" element={<TemplatesPage />} />
-          <Route path="training" element={<TrainingPage />} />
+          <Route path="team" element={<TeamPage />} />
+          {/* Admin-only: the training export spans every user's queries. */}
+          <Route path="training" element={<AdminOnly><TrainingPage /></AdminOnly>} />
+          <Route path="admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
           {/* Settings is a modal now; keep the path as a deep-link that opens it. */}
           <Route path="settings" element={<Navigate to="/" replace state={{ openSettings: true }} />} />
           <Route path="help" element={<HelpPage />} />

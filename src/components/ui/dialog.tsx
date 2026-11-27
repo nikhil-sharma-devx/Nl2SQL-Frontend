@@ -85,7 +85,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-black/40 animate-fade-in"
         onClick={() => onOpenChange(false)}
         aria-hidden="true"
       />
@@ -107,7 +107,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
       role="dialog"
       aria-modal="true"
       className={cn(
-        "glass-strong shadow-depth-4 relative z-10 w-full max-w-md rounded-2xl p-6 text-popover-foreground animate-modal-in",
+        "relative z-10 w-full max-w-md rounded-xl border border-border bg-popover p-6 text-popover-foreground shadow-[var(--shadow-lg)] animate-modal-in",
         className,
       )}
       {...props}
@@ -129,11 +129,11 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
 DialogContent.displayName = "DialogContent";
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mb-5 flex flex-col gap-1.5", className)} {...props} />;
+  return <div className={cn("mb-5 flex flex-col gap-1", className)} {...props} />;
 }
 
 function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn("font-display text-xl font-semibold text-foreground", className)} {...props} />;
+  return <h3 className={cn("text-lg font-semibold text-foreground", className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {

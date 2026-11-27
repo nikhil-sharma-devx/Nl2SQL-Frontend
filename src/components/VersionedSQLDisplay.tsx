@@ -91,7 +91,7 @@ const VersionedSQLDisplay = ({ versions, onReRun, isRunning }: VersionedSQLDispl
       <div className="flex items-center justify-between border-b border-border bg-foreground/[0.03] px-3 py-2">
         <div className="flex items-center gap-2">
           <Code2 className="h-3.5 w-3.5 text-primary" />
-          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground">SQL</span>
+          <span className=" text-[11px] font-medium text-muted-foreground">SQL</span>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -102,7 +102,7 @@ const VersionedSQLDisplay = ({ versions, onReRun, isRunning }: VersionedSQLDispl
                   <button
                     onClick={handlePrevious}
                     disabled={currentIndex === 0}
-                    className="rounded-md p-1 text-muted-foreground transition-colors enabled:hover:bg-foreground/10 enabled:hover:text-foreground disabled:cursor-not-allowed disabled:text-muted-foreground/40"
+                    className="rounded-md p-1 text-muted-foreground transition-colors enabled:hover:bg-foreground/10 enabled:hover:text-foreground disabled:cursor-not-allowed disabled:text-muted-foreground"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -117,7 +117,7 @@ const VersionedSQLDisplay = ({ versions, onReRun, isRunning }: VersionedSQLDispl
                   <button
                     onClick={handleNext}
                     disabled={currentIndex === totalVersions - 1}
-                    className="rounded-md p-1 text-muted-foreground transition-colors enabled:hover:bg-foreground/10 enabled:hover:text-foreground disabled:cursor-not-allowed disabled:text-muted-foreground/40"
+                    className="rounded-md p-1 text-muted-foreground transition-colors enabled:hover:bg-foreground/10 enabled:hover:text-foreground disabled:cursor-not-allowed disabled:text-muted-foreground"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -127,7 +127,7 @@ const VersionedSQLDisplay = ({ versions, onReRun, isRunning }: VersionedSQLDispl
             </>
           )}
           {currentVersion.isOriginal && totalVersions > 1 && (
-            <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-[10px] text-muted-foreground">Original</span>
+            <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-[11px] text-muted-foreground">Original</span>
           )}
 
           <Tooltip>
@@ -194,7 +194,7 @@ const VersionedSQLDisplay = ({ versions, onReRun, isRunning }: VersionedSQLDispl
               className="h-48 w-full resize-y bg-card p-4 font-mono text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
               spellCheck={false}
             />
-            <p className="flex items-center gap-1.5 border-t border-border bg-foreground/[0.02] px-4 py-2 font-mono text-[10px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 border-t border-border bg-foreground/[0.02] px-4 py-2 font-mono text-[11px] text-muted-foreground">
               <ShieldCheck className="h-3 w-3 shrink-0" /> Edits still run against a read-only connection — writes and schema changes are blocked.
             </p>
           </>
@@ -242,7 +242,7 @@ const VersionedSQLDisplay = ({ versions, onReRun, isRunning }: VersionedSQLDispl
                   <tr key={idx} className="transition-colors hover:bg-foreground/5">
                     {Object.values(row).map((val: any, colIdx: number) => (
                       <td key={colIdx} className="px-4 py-2 font-mono text-xs text-muted-foreground">
-                        {val !== null ? String(val) : <span className="italic text-muted-foreground/55">NULL</span>}
+                        {val !== null ? String(val) : <span className="italic text-muted-foreground">NULL</span>}
                       </td>
                     ))}
                   </tr>

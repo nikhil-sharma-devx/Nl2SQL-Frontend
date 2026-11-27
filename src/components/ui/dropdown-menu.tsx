@@ -166,7 +166,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
         role="menu"
         style={positionStyle}
         className={cn(
-          "glass-strong z-[120] max-h-[60vh] min-w-[12rem] overflow-y-auto custom-scrollbar rounded-xl p-1 animate-slide-up",
+          "z-[120] max-h-[60vh] min-w-[12rem] overflow-y-auto custom-scrollbar rounded-lg border border-border bg-popover p-1 shadow-[var(--shadow-lg)] animate-slide-up",
           className,
         )}
         {...props}
@@ -189,7 +189,7 @@ const DropdownMenuItem = React.forwardRef<
       role="menuitem"
       tabIndex={-1}
       className={cn(
-        "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-foreground/80 transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus:bg-primary/10 focus:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
+        "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-foreground/85 transition-colors hover:bg-accent hover:text-foreground focus:bg-accent focus:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
         className,
       )}
       onClick={(e) => {
@@ -205,7 +205,7 @@ DropdownMenuItem.displayName = "DropdownMenuItem";
 function DropdownMenuLabel({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground", className)}
+      className={cn("px-2.5 py-1.5 text-xs font-medium text-muted-foreground", className)}
       {...props}
     />
   );

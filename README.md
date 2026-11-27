@@ -2,7 +2,9 @@
 
 > Where natural language meets your schema.
 
-A production-grade chat interface that turns plain-English questions into SQL queries, live result tables, and automatic charts — no SQL knowledge required. Powered by a RAG-based backend, it understands your database schema and returns validated, executable SQL in seconds.
+A chat interface that turns plain-English questions into answers backed by SQL, live result tables and automatic charts — no SQL knowledge required. Each answer shows how confident Vectrix is and how the question was interpreted, so people who can't read SQL can still check it.
+
+The repo-level overview lives in the [root README](../README.md); backend configuration and the API are documented in the [backend README](../backend/README.md).
 
 ---
 
@@ -16,6 +18,7 @@ A production-grade chat interface that turns plain-English questions into SQL qu
   - [Installation](#installation)
   - [Environment Variables](#environment-variables)
 - [Running the App](#running-the-app)
+- [Testing](#testing)
 - [Project Structure](#project-structure)
 - [Key Pages & Capabilities](#key-pages--capabilities)
 - [Deployment](#deployment)
@@ -26,7 +29,9 @@ A production-grade chat interface that turns plain-English questions into SQL qu
 
 ## Features
 
-- **Natural Language to SQL** — Ask questions in plain English; the backend translates them to dialect-aware SQL (PostgreSQL, MySQL, SQLite, etc.)
+- **Natural Language to SQL** — Ask questions in plain English; the backend writes dialect-aware SQL for PostgreSQL or MySQL
+- **Plain-English answers** — a one-sentence answer above the SQL, written from the results (can be turned off in Settings → Data & Privacy)
+- **Confidence and assumptions** — every answer shows High confidence / Review suggested / Low confidence with reasons, plus a collapsible "How this question was interpreted" list
 - **Streaming responses** — Server-Sent Events (SSE) stream partial results as the model generates them
 - **Live execution** — Run the generated SQL directly against your connected database
 - **Auto-charts** — The backend suggests a chart type; Recharts renders bar, line, pie, and scatter visualisations automatically
@@ -38,21 +43,25 @@ A production-grade chat interface that turns plain-English questions into SQL qu
 - **Session management** — Named chat sessions with full message history, create / rename / delete
 - **Multi-turn conversation** — Follow-up questions resolve against prior turns in the same chat session
 - **SQL versioning** — Each query can be edited and re-run; all versions are kept and diffable
-- **Multiple database connections** — Add, switch, and manage several target databases per user (BYOD)
+- **Multiple database connections** — Add, switch, and manage several target databases per user (BYOD), plus connections teammates share with you
+- **Access & sharing** — on your own connections, choose which tables the AI may use, restrict sensitive columns, and share the connection into a workspace
+- **Team page** — create workspaces, invite people from your email domain (or anyone by exact email), assign admin / editor / member roles, and keep a shared glossary
+- **Invitation notifications** — a badge on Team (and on the collapsed More group) plus a one-time toast; accept or decline on the Team page
+- **Admin page (admins only)** — every account, their chats, connections and teams; delete and deactivate controls
 - **Dashboards** — Save query results as widgets on a dashboard; chart type is auto-recommended and editable
 - **Scheduled queries** — Set up recurring NL questions with cron-style scheduling and email alerts on completion/failure
 - **Metrics catalog** — Browse and manage certified business metrics reused across queries
 - **Export & share** — Export results as CSV/JSON/SQL/PDF, or generate a revocable public share link (with copy/email/Slack)
 - **Analytics dashboard** — Token usage, success rates, popular tables, intent distribution, failure patterns
-- **Training data pipeline** — Collect feedback, export fine-tuning JSONL files, start and monitor OpenAI fine-tune jobs from the UI
+- **Training data pipeline (admins)** — Collect feedback, export fine-tuning JSONL files, start and monitor fine-tune jobs; hidden from non-admins
 - **BYOK (Bring Your Own Key)** — Users can supply their own LLM API keys; server keys are the fallback
 - **Authentication** — Email / password + Google OAuth, OTP email verification, password reset, active-session management
 - **Onboarding checklist** — Collapsible progress tracker guiding new users through key setup steps
 - **Command palette** — `Ctrl/Cmd+K` fuzzy navigator to jump to any page or action
 - **Help & documentation page** — In-app FAQ, keyboard shortcuts, and feature guides
 - **Notification preferences** — Email digest, in-app alerts, and marketing opt-in toggles
-- **Appearance settings** — Theme, display density, and UI customisation options
-- **Light / dark theme** — System-default aware, persisted to `localStorage`
+- **Appearance settings** — Font size and display density
+- **Four themes** — Light (default), Warm, Dark and Black; chosen in the sidebar, persisted to `localStorage` and applied before first paint
 
 ---
 
@@ -97,7 +106,7 @@ In development, Vite's built-in proxy forwards `/api` and `/health` to `http://l
 
 ### Prerequisites
 
-- **Node.js 22+** and **npm 10+**
+- **Node.js 20+** and **npm 10+** (CI uses Node 20)
 - The [NL2SQL backend](../backend) running on `http://localhost:8000`
 
 ### Installation
@@ -129,7 +138,7 @@ cp .env.example .env.local
 
 ```bash
 # Development server with HMR
-npm run dev          # → http://localhost:3000
+npm run dev          # → http://localhost:3000 (vite.config.ts)
 
 # Production build
 npm run build        # outputs to dist/
@@ -137,6 +146,21 @@ npm run build        # outputs to dist/
 # Preview the production build locally
 npm run preview      # → http://localhost:4173
 ```
+
+---
+
+## Testing
+
+```bash
+npm test             # Vitest unit/component tests (jsdom)
+npm run test:e2e     # Playwright smoke tests — desktop + mobile
+npx tsc --noEmit     # type-check
+npm run build        # type-check + production build
+```
+
+Playwright starts its own dev server on port 5180 and stubs the API (`page.route`), so no backend is needed. It uses your installed Google Chrome (`channel: 'chrome'`) instead of downloading browsers. All four commands run in CI.
+
+API types come from the backend's OpenAPI schema — never edit `src/api/schema.d.ts` by hand; run `npm run gen:api` with the backend running.
 
 ---
 
@@ -151,6 +175,8 @@ src/
 ├── components/
 │   ├── ui/                     # Primitive UI components (buttons, inputs, modals)
 │   ├── ChatWindow.tsx          # Chat message list + streaming UI
+│   ├── AnswerSummary.tsx       # Answer sentence, confidence, assumptions (above the SQL)
+│   ├── BrandMark.tsx           # Vectrix logo mark
 │   ├── QueryInput.tsx          # Prompt text-area + submit controls
 │   ├── ResultTable.tsx         # Paginated, sortable result table
 │   ├── DataChart.tsx           # Auto-chart (bar / line / pie / scatter)
@@ -169,8 +195,11 @@ src/
 │   ├── AuthContext.tsx         # Global auth state, axios interceptor, OAuth
 │   ├── ConnectionContext.tsx   # Active database connection + switch/invalidate
 │   ├── CommandPaletteContext.tsx  # Command palette open/close state
-│   └── ThemeContext.tsx        # Light / dark theme
+│   └── ThemeContext.tsx        # Light / Warm / Dark / Black themes
 ├── features/
+│   ├── auth/ProductPreview.tsx # Sign-in page's worked example of the pipeline
+│   ├── connections/            # ConnectionsManager + ConnectionAccessPanel (policy, sharing)
+│   ├── team/InvitePicker.tsx   # Directory search + invite
 │   └── settings/
 │       ├── General.tsx         # LLM provider/model, custom instructions
 │       ├── Appearance.tsx      # Theme, density, and display preferences
@@ -197,7 +226,9 @@ src/
 │   ├── SchedulesPage.tsx       # Scheduled queries & alerts
 │   ├── MetricsPage.tsx         # Certified metrics catalog
 │   ├── TemplatesPage.tsx       # Query template CRUD + render playground
-│   ├── TrainingPage.tsx        # Fine-tuning data management
+│   ├── TeamPage.tsx            # Workspaces: invitations inbox, members, roles, shared connections, glossary
+│   ├── AdminPage.tsx           # Platform admin: all accounts, chats, connections, teams (admin only)
+│   ├── TrainingPage.tsx        # Fine-tuning data management (admin only)
 │   ├── SharedQueryView.tsx     # Public, token-authed view of a shared query (/shared/:token)
 │   └── HelpPage.tsx            # In-app FAQ, keyboard shortcuts, feature guides
 ├── syntax-highlighter.d.ts     # Type declarations for react-syntax-highlighter
@@ -216,6 +247,7 @@ Workspace landing page built entirely from data the app already exposes — quic
 
 The main interface. Type a natural-language question, watch the SQL stream in real-time, then see the result table and an auto-suggested chart. Each response includes:
 
+- A one-sentence answer, a confidence level with reasons, and the assumptions made
 - Generated SQL with one-click copy
 - Validation status and errors
 - Execution results (table + chart)
@@ -227,7 +259,7 @@ The main interface. Type a natural-language question, watch the SQL stream in re
 
 ### Schema Page (/schema)
 
-Manage database connections (add/switch/test/delete), sync the catalog from the live DB or upload a schema JSON, and browse the interactive React Flow graph of every table, its columns, and foreign-key relationships.
+Manage database connections (add/switch/test/delete), sync the catalog from the live DB or upload a schema JSON, and browse the interactive React Flow graph of every table, its columns, and foreign-key relationships. On connections you own, **Access & sharing** sets the tables the AI may use, restricted columns, and the workspace it's shared into. Connections shared with you are listed with who shared them and can be selected but not edited.
 
 ### Dashboards Page (/dashboards)
 
@@ -253,7 +285,15 @@ Full, paginated query history with search. Export to CSV or JSON. Clear with a c
 
 Token consumption over time, query success / failure rates, most-used tables, intent distribution (SELECT vs aggregation vs JOIN, etc.), and failure pattern analysis.
 
-### Training Page (/training)
+### Team Page (/team)
+
+Create workspaces and invite teammates: the picker lists verified accounts on your email domain and finds anyone else by their exact email (admins see everyone). Invited people get a notification and accept or decline at the top of this page; they only join on accept. Admins manage members, roles and pending invitations; editors maintain the shared glossary that's applied to every member's questions on shared connections.
+
+### Admin Page (/admin) — admins only
+
+Search every account; open a user to read their chats in full, see their connections (never the connection string) and teams, delete any of them, and deactivate or reactivate the account.
+
+### Training Page (/training) — admins only
 
 View collected feedback records, export a fine-tuning JSONL file, start an OpenAI fine-tune job, and monitor job progress — all without leaving the UI.
 
@@ -264,13 +304,13 @@ A tabbed settings surface rather than a dedicated page (so it's reachable from a
 | Tab | Description |
 |---|---|
 | **General** | LLM provider / model, custom instruction prompt |
-| **Appearance** | Theme (light / dark / system), display density, UI preferences |
+| **Appearance** | Font size and display density (theme is chosen in the sidebar) |
 | **Glossary** | Manage business dictionary terms injected into query prompts |
-| **RAG** | Runtime-adjustable RAG pipeline feature flags |
+| **RAG** | Runtime-adjustable RAG pipeline flags, incl. sample-value indexing — admins only |
 | **SQL Style** | SQL formatting preferences |
 | **Notifications** | Email digest, in-app alerts, marketing opt-in toggles |
 | **Security** | Password change, active session management |
-| **Data & Privacy** | Data retention settings, account deletion |
+| **Data & Privacy** | Plain-English answers on/off, data retention, export, account deletion |
 | **API Keys (BYOK)** | Per-provider API key management |
 | **Usage** | Token/query usage summary |
 

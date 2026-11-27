@@ -32,6 +32,8 @@ vite.config.ts.timestamp-*
 # Testing
 coverage/
 *.lcov
+test-results/
+playwright-report/
 
 # Editor
 .vscode/*

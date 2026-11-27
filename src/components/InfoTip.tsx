@@ -6,7 +6,7 @@ export default function InfoTip({ text }: { text: string }) {
       <button
         type="button"
         aria-label={text}
-        className="flex h-4 w-4 cursor-default select-none items-center justify-center rounded-full border border-muted-foreground/25 bg-transparent p-0 text-[10px] font-semibold leading-none text-muted-foreground/45 transition-colors hover:border-primary/50 hover:text-primary/70 focus-visible:border-primary/50 focus-visible:text-primary/70"
+        className="flex h-4 w-4 cursor-default select-none items-center justify-center rounded-full border border-muted-foreground/25 bg-transparent p-0 text-[11px] font-semibold leading-none text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary/70 focus-visible:border-primary/50 focus-visible:text-primary/70"
       >
         i
       </button>

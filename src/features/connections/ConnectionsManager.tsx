@@ -8,7 +8,7 @@
  * queries).
  */
 import { useState } from 'react';
-import { Database, Link2, Loader2, Plus, Check, Trash2, Pencil, Zap } from 'lucide-react';
+import { Database, Link2, Loader2, Plus, Check, Trash2, Pencil, Zap, ShieldCheck, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,10 +18,16 @@ import { FormMessage } from '@/components/ui/form-message';
 import { useConnections } from '../../context/ConnectionContext';
 import { handleApiError, type Connection } from '../../api/client';
 import { toast } from '../../components/ui/toast';
+import ConnectionAccessPanel from './ConnectionAccessPanel';
 
 function ConnectionRow({ conn }: { conn: Connection }) {
   const { activeConnectionId, update, remove, test, select } = useConnections();
   const isActive = conn.connection_id === activeConnectionId;
+  // Connections shared with you through a workspace: use only, never edit.
+  const isOwner = (conn.access ?? 'owner') === 'owner';
+  const restrictions =
+    (conn.allowed_tables ? 1 : 0) + ((conn.restricted_columns ?? []).length > 0 ? 1 : 0);
+  const [showAccess, setShowAccess] = useState(false);
 
   const [busy, setBusy] = useState<null | 'select' | 'test' | 'delete' | 'save'>(null);
   const [editing, setEditing] = useState(false);
@@ -91,10 +97,22 @@ function ConnectionRow({ conn }: { conn: Connection }) {
               <Badge variant="secondary" className="uppercase">{conn.db_type}</Badge>
               {isActive && <Badge variant="default">Active</Badge>}
               {!conn.has_dsn && <Badge variant="outline">Server default</Badge>}
+              {isOwner && conn.workspace_name && (
+                <Badge variant="secondary"><Users /> {conn.workspace_name}</Badge>
+              )}
+              {restrictions > 0 && (
+                <Badge variant="secondary"><ShieldCheck /> Restricted</Badge>
+              )}
             </div>
-            <p className="mt-1 truncate font-mono text-xs text-muted-foreground/80">
-              {conn.url_preview ?? 'Uses the platform database'}
-            </p>
+            {isOwner ? (
+              <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+                {conn.url_preview ?? 'Uses the platform database'}
+              </p>
+            ) : (
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                Shared by {conn.owner_email} through {conn.workspace_name} · you are a {conn.access}
+              </p>
+            )}
           </div>
         </div>
         {!editing && (
@@ -105,26 +123,53 @@ function ConnectionRow({ conn }: { conn: Connection }) {
                 <span className="ml-1">Use</span>
               </Button>
             )}
-            {conn.has_dsn && (
+            {isOwner && conn.has_dsn && (
               <Button size="sm" variant="ghost" onClick={handleTest} disabled={busy !== null} title="Test connection">
                 {busy === 'test' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} disabled={busy !== null} title="Edit">
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setConfirmDelete(true)}
-              disabled={busy !== null}
-              title="Delete"
-            >
-              <Trash2 className="h-3.5 w-3.5 text-destructive-text" />
-            </Button>
+            {isOwner && (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowAccess((v) => !v)}
+                  disabled={busy !== null}
+                  title="Access & sharing"
+                  aria-expanded={showAccess}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(true)} disabled={busy !== null} title="Edit">
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={busy !== null}
+                  title="Delete"
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-destructive-text" />
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
+
+      {showAccess && isOwner && !editing && (
+        <ConnectionAccessPanel conn={conn} onDone={() => setShowAccess(false)} />
+      )}
+
+      {!isOwner && restrictions > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {conn.allowed_tables ? `Limited to ${conn.allowed_tables.length} table(s). ` : ''}
+          {(conn.restricted_columns ?? []).length > 0
+            ? `Restricted columns: ${(conn.restricted_columns ?? []).join(', ')}.`
+            : ''}
+        </p>
+      )}
 
       {editing && (
         <div className="mt-3 space-y-2 border-t border-border pt-3">

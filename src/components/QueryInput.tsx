@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Send, AlertCircle, CornerDownLeft, Zap, SlidersHorizontal, Network, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useMagneticHover } from '@/hooks/useMagneticHover';
 import { springLift } from '@/motion/variants';
 import { getVisualizeSchema } from '../api/client';
 import { getSuggestions } from '../utils/autocomplete';
@@ -57,7 +56,6 @@ const QueryInput = ({
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const submitBtnRef = useMagneticHover<HTMLButtonElement>();
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -225,7 +223,7 @@ const QueryInput = ({
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Dialect Selector */}
             <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-2.5 py-1.5">
-              <label htmlFor="dialect-select" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
+              <label htmlFor="dialect-select" className=" text-[11px] text-muted-foreground/80">
                 Dialect
               </label>
               <select
@@ -255,27 +253,27 @@ const QueryInput = ({
               className={cn(
                 'group flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
                 execute
-                  ? 'glow-primary-xs border-primary/40 bg-primary/10 text-primary'
-                  : 'border-border bg-background/60 text-muted-foreground hover:text-foreground',
+                  ? 'border-primary/40 bg-primary/10 text-primary'
+                  : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
               )}
             >
-              <Zap className={cn('h-3.5 w-3.5', execute ? 'text-primary' : 'text-muted-foreground/80')} />
+              <Zap className={cn('h-3.5 w-3.5', execute ? 'text-primary' : 'text-muted-foreground')} />
               Execute query
               {execute && (
-                <span className="rounded bg-primary/20 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary">
+                <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[11px] font-medium text-primary">
                   on
                 </span>
               )}
             </motion.button>
 
-            <span className="font-mono text-[10px] text-muted-foreground/50 whitespace-nowrap">
-              {messageCount} msg{messageCount !== 1 ? 's' : ''}
+            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+              {messageCount} message{messageCount !== 1 ? 's' : ''}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1 font-mono text-[10px] text-muted-foreground/55 sm:flex">
-              <CornerDownLeft className="h-3 w-3" /> or Ctrl+Enter to send · Shift+Enter newline
+            <span className="hidden items-center gap-1 text-xs text-muted-foreground lg:flex">
+              <CornerDownLeft className="h-3 w-3" /> to send · Shift+Enter for a new line
             </span>
             <DatabaseSelector />
             <Button
@@ -285,9 +283,7 @@ const QueryInput = ({
               disabled={isLoading}
               className={cn(
                 'gap-2',
-                showGraph
-                  ? 'border-info-border bg-info-bg text-info-text'
-                  : 'border-info-border/50 text-info-text/80 hover:bg-info-bg hover:text-info-text',
+                showGraph && 'bg-accent',
               )}
               title="Toggle Schema Graph"
             >
@@ -299,7 +295,7 @@ const QueryInput = ({
               variant="outline"
               onClick={onToggleQueryBuilder}
               disabled={isLoading}
-              className="gap-2 border-info-border/50 text-info-text/80 hover:bg-info-bg hover:text-info-text"
+              className="gap-2"
               title="Open Visual Query Builder"
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -309,14 +305,14 @@ const QueryInput = ({
               <Button
                 type="button"
                 onClick={onAbort}
-                className="gap-2 px-5 bg-rose-600 hover:bg-rose-700 text-white border-0"
+                variant="outline"
+                className="gap-2 px-4"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 Stop
               </Button>
             ) : (
               <MotionButton
-                ref={submitBtnRef}
                 id="submit-query-btn"
                 type="submit"
                 disabled={question.trim().length < 3}
