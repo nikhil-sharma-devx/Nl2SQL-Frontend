@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Upload,
@@ -22,18 +22,18 @@ import {
 import {
   uploadSchema,
   handleApiError,
-  refreshSchema,
   getFavoritedTables,
   pinTable,
   unpinTable,
   updatePinnedTable,
   getSchemaTables,
   syncSchema,
+  listDatabaseSchemas,
   setTableDescription,
   markTablesSeen,
   type FavoritedTable,
   type IngestResponse,
-  type SchemaRefreshResponse,
+  type SchemaSyncResponse,
   type CatalogTable,
   type SchemaTablesResponse,
 } from '../api/client';
@@ -47,6 +47,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { SchemaExplanationDialog } from '../components/SchemaExplanationDialog';
 import ConnectionsManager from '../features/connections/ConnectionsManager';
+import { useConnections } from '../context/ConnectionContext';
 
 // ── Pinned Tables Section ─────────────────────────────────────────────────────
 
@@ -237,6 +238,8 @@ function SchemaTablesSection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['schema-tables'] });
       queryClient.invalidateQueries({ queryKey: ['schemaStatus'] });
+      queryClient.invalidateQueries({ queryKey: ['schema-visualize'] });
+      queryClient.invalidateQueries({ queryKey: ['db-schemas'] });
     },
   });
 
@@ -502,7 +505,32 @@ const SchemaPage = () => {
   const [resetExisting, setResetExisting] = useState(false);
   const [uploadResult, setUploadResult] = useState<IngestResponse | null>(null);
 
-  const [refreshResult, setRefreshResult] = useState<SchemaRefreshResponse | null>(null);
+  const [refreshResult, setRefreshResult] = useState<SchemaSyncResponse | null>(null);
+  const { activeConnection } = useConnections();
+
+  // Which schemas of the active connection's database to sync. Defaults to the
+  // ones already synced, or (first sync) every schema that has tables.
+  const schemasQ = useQuery({
+    queryKey: ['db-schemas', activeConnection?.connection_id],
+    queryFn: listDatabaseSchemas,
+    enabled: Boolean(activeConnection),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  useEffect(() => setPicked(null), [activeConnection?.connection_id]);
+  const defaultPicked = useMemo(() => {
+    const list = schemasQ.data ?? [];
+    const synced = list.filter((x) => x.synced).map((x) => x.name);
+    return new Set(synced.length ? synced : list.filter((x) => x.table_count > 0).map((x) => x.name));
+  }, [schemasQ.data]);
+  const selectedSchemas = picked ?? defaultPicked;
+  const toggleSchema = (name: string) => {
+    const next = new Set(selectedSchemas);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    setPicked(next);
+  };
 
   const { schemaStatus: status, isLoading: statusLoading, refetch: refetchStatus } = useSchema();
 
@@ -516,12 +544,19 @@ const SchemaPage = () => {
     },
   });
 
+  // Connection-aware: reflects the ACTIVE connection (the old /schema/refresh
+  // re-ingested the server default DB, so the default tables always showed).
   const refreshMutation = useMutation({
-    mutationFn: () => refreshSchema(),
+    // With a schema list: exactly the ticked schemas. Without one (listing
+    // failed, e.g. not PostgreSQL): let the server pick.
+    mutationFn: () => syncSchema(schemasQ.data ? [...selectedSchemas] : undefined),
     onSuccess: (data) => {
       setRefreshResult(data);
+      setPicked(null);
       queryClient.invalidateQueries({ queryKey: ['schemaStatus'] });
       queryClient.invalidateQueries({ queryKey: ['schema-tables'] });
+      queryClient.invalidateQueries({ queryKey: ['db-schemas'] });
+      queryClient.invalidateQueries({ queryKey: ['schema-visualize'] });
       refetchStatus();
     },
   });
@@ -589,23 +624,91 @@ const SchemaPage = () => {
             Sync Live Schema
           </CardTitle>
           <CardDescription>
-            Reflect all tables from the active database connection and update the vector store. This replaces any previously ingested schema data.
+            Reflect tables and views from the active connection
+            {activeConnection ? (
+              <>
+                {' '}(<span className="font-medium text-foreground">{activeConnection.name}</span>)
+              </>
+            ) : null}{' '}
+            into its schema catalog and search index. Only names, columns and keys are read, never rows. Switch
+            connections above to sync a different database.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {schemasQ.isLoading ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading schemas…
+            </p>
+          ) : schemasQ.isError ? (
+            <p className="text-sm text-muted-foreground">
+              Couldn&apos;t list this database&apos;s schemas ({handleApiError(schemasQ.error)}). Syncing will use the
+              server&apos;s default choice.
+            </p>
+          ) : schemasQ.data && schemasQ.data.length > 0 ? (
+            <fieldset className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <legend className="text-sm font-medium text-foreground">
+                  Schemas to sync{' '}
+                  <span className="font-normal text-muted-foreground">
+                    ({selectedSchemas.size} of {schemasQ.data.length})
+                  </span>
+                </legend>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setPicked(new Set(schemasQ.data!.map((x) => x.name)))}
+                  >
+                    All
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+                    None
+                  </Button>
+                </div>
+              </div>
+              <ul className="max-h-60 divide-y divide-border overflow-y-auto rounded-lg border border-border custom-scrollbar">
+                {schemasQ.data.map((x) => (
+                  <li key={x.name}>
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-accent/50">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-primary"
+                        checked={selectedSchemas.has(x.name)}
+                        onChange={() => toggleSchema(x.name)}
+                      />
+                      <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{x.name}</span>
+                      {x.synced && <Badge variant="secondary">Synced</Badge>}
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {x.table_count} table{x.table_count === 1 ? '' : 's'}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                Unticking a synced schema removes its tables from the catalog on the next sync.
+              </p>
+            </fieldset>
+          ) : null}
           <Button
             id="refresh-schema-btn"
             onClick={() => {
               setRefreshResult(null);
               refreshMutation.mutate();
             }}
-            disabled={refreshMutation.isPending}
+            disabled={refreshMutation.isPending || (Boolean(schemasQ.data?.length) && selectedSchemas.size === 0)}
             className="border border-primary/30 bg-primary/15 from-transparent to-transparent text-primary shadow-none hover:bg-primary/25"
           >
             {refreshMutation.isPending ? (
               <><Loader2 className="h-4 w-4 animate-spin" /> Refreshing Schema…</>
             ) : (
-              <><RefreshCw className="h-4 w-4" /> Refresh Schema from Live DB</>
+              <>
+                <RefreshCw className="h-4 w-4" />{' '}
+                {schemasQ.data?.length
+                  ? `Sync ${selectedSchemas.size} schema${selectedSchemas.size === 1 ? '' : 's'}`
+                  : 'Refresh Schema from Live DB'}
+              </>
             )}
           </Button>
 
@@ -617,7 +720,9 @@ const SchemaPage = () => {
               </div>
               <p className="text-sm text-primary/80">{refreshResult.message}</p>
               <p className="mt-1 text-sm text-primary/80">
-                Ingested <strong className="text-primary">{refreshResult.chunks_ingested}</strong> chunks
+                <strong className="text-primary">{refreshResult.total_tables}</strong> table
+                {refreshResult.total_tables === 1 ? '' : 's'} found
+                {refreshResult.new_tables.length > 0 ? `, ${refreshResult.new_tables.length} new` : ''}
               </p>
             </div>
           )}

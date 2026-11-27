@@ -5,6 +5,7 @@ import { Canvas } from '@react-three/fiber';
 import { CameraControls, Float, Html, QuadraticBezierLine, Sparkles } from '@react-three/drei';
 import { Loader2, RefreshCw, AlertTriangle, Maximize2, X, Search } from 'lucide-react';
 import { useSchemaGraphData } from '@/hooks/useSchemaGraphData';
+import { splitColumnRef } from '@/hooks/useVisualizeSchema';
 import { useThreeThemePalette } from './useThreeThemePalette';
 import { cn } from '@/lib/utils';
 
@@ -100,6 +101,7 @@ function Scene({
   setHoveredTable,
   setSelectedTable,
   controlsRef,
+  maxDistance,
 }: {
   tables: TableLayout[];
   edges: { source: string; target: string }[];
@@ -108,6 +110,7 @@ function Scene({
   setHoveredTable: Dispatch<SetStateAction<string | null>>;
   setSelectedTable: Dispatch<SetStateAction<string | null>>;
   controlsRef: React.RefObject<any>;
+  maxDistance: number;
 }) {
   const palette = useThreeThemePalette();
   const byName = useMemo(() => new Map(tables.map((t) => [t.name, t])), [tables]);
@@ -120,7 +123,7 @@ function Scene({
       <ambientLight intensity={0.6} />
       <pointLight position={[6, 6, 6]} intensity={1} color={palette.chart2} />
       <pointLight position={[-6, -4, -4]} intensity={0.5} color={palette.chart3} />
-      <CameraControls ref={controlsRef} makeDefault minDistance={3} maxDistance={40} />
+      <CameraControls ref={controlsRef} makeDefault minDistance={2} maxDistance={maxDistance} />
       <Sparkles count={60} scale={16} size={1.4} speed={0.2} color={palette.chart3} opacity={0.3} />
 
       {edges.map((e) => {
@@ -184,7 +187,7 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
     const rels: { source: string; target: string }[] = [];
     schema.tables.forEach((t: any) => {
       t.columns.forEach((col: any) => {
-        if (col.foreign_key) rels.push({ source: t.name, target: col.foreign_key.split('.')[0] });
+        if (col.foreign_key) rels.push({ source: t.name, target: splitColumnRef(col.foreign_key)[0] });
       });
     });
     return { tables: laidOut, edges: rels };
@@ -198,11 +201,28 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
     return tables.filter((t) => t.name.toLowerCase().includes(q)).slice(0, 6);
   }, [search, tables]);
 
+  /** Sphere radius — grows with the table count; drives camera start and zoom-out limit. */
+  const radius = Math.max(3.5, Math.sqrt(tables.length) * 2.3);
+
+  /** Put the camera right in front of the table (a fixed, readable distance
+   * outside the sphere, facing it). Scaling the table's position by a factor
+   * left the camera ~0.7× the radius away — on a large schema far too far to
+   * see the table at all, so only the detail panel seemed to react. */
   const flyTo = (table: TableLayout) => {
     const [x, y, z] = table.position;
-    const dist = 1.7;
-    controlsRef.current?.setLookAt(x * dist, y * dist + 1, z * dist, x, y, z, true);
+    const len = Math.hypot(x, y, z) || 1;
+    const back = 4.5;
+    controlsRef.current?.setLookAt(
+      x + (x / len) * back,
+      y + (y / len) * back + 0.6,
+      z + (z / len) * back,
+      x,
+      y,
+      z,
+      true,
+    );
     setSelectedTable(table.name);
+    setHoveredTable(table.name);
     setSearch('');
   };
 
@@ -320,7 +340,8 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
         </div>
       )}
 
-      <Canvas camera={{ position: [0, 2, 12], fov: 50 }} gl={{ alpha: true, antialias: true }}>
+      {/* Start outside the sphere so the whole schema is in view. */}
+      <Canvas camera={{ position: [0, 2, Math.max(12, radius * 2.4)], fov: 50, far: 2000 }} gl={{ alpha: true, antialias: true }}>
         <Suspense fallback={null}>
           <Scene
             tables={tables}
@@ -330,6 +351,7 @@ export default function SchemaGraph3D({ highlightedTables = [] }: SchemaGraph3DP
             setHoveredTable={setHoveredTable}
             setSelectedTable={setSelectedTable}
             controlsRef={controlsRef}
+            maxDistance={Math.max(40, radius * 3)}
           />
         </Suspense>
       </Canvas>

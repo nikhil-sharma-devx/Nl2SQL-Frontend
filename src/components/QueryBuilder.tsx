@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getVisualizeSchema } from '../api/client';
+import { splitColumnRef, useVisualizeSchema } from '../hooks/useVisualizeSchema';
 import { cn } from '@/lib/utils';
 
 interface Column {
@@ -58,7 +58,7 @@ function getReachableTables(schema: Schema, fromTable: string): string[] {
   schema.tables.forEach((t) => {
     t.columns.forEach((c) => {
       if (c.foreign_key) {
-        const [targetTable] = c.foreign_key.split('.');
+        const [targetTable] = splitColumnRef(c.foreign_key);
         if (graph[t.name] && graph[targetTable]) {
           if (!graph[t.name].includes(targetTable)) graph[t.name].push(targetTable);
           if (!graph[targetTable].includes(t.name)) graph[targetTable].push(t.name);
@@ -98,9 +98,7 @@ function buildJoinPath(
   schema.tables.forEach((t) => {
     t.columns.forEach((c) => {
       if (c.foreign_key) {
-        const parts = c.foreign_key.split('.');
-        const targetTable = parts[0];
-        const targetCol = parts[1];
+        const [targetTable, targetCol] = splitColumnRef(c.foreign_key);
         if (graph[t.name] && graph[targetTable]) {
           graph[t.name].push({ targetTable, localCol: c.name, targetCol });
           graph[targetTable].push({ targetTable: t.name, localCol: targetCol, targetCol: c.name });
@@ -168,9 +166,11 @@ function buildJoinPath(
 }
 
 export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }: QueryBuilderProps) {
-  const [schema, setSchema] = useState<Schema | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The active connection's tables; reloads on connection switch or sync.
+  const schemaQ = useVisualizeSchema();
+  const schema = (schemaQ.data as Schema | undefined) ?? null;
+  const loading = schemaQ.isLoading;
+  const error = schemaQ.isError ? 'Failed to fetch schema metadata for Query Builder.' : null;
 
   // Wizard step
   const [currentStep, setCurrentStep] = useState(1);
@@ -186,23 +186,14 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
   const [tableSearch, setTableSearch] = useState('');
   const [joinSearch, setJoinSearch] = useState('');
 
+  // New schema (first load, connection switch, sync): keep the chosen table if
+  // it still exists, otherwise start over from the first table.
   useEffect(() => {
-    const fetchSchema = async () => {
-      try {
-        const data = await getVisualizeSchema();
-        setSchema(data);
-        if (data.tables && data.tables.length > 0) {
-          setPrimaryTable(data.tables[0].name);
-        }
-      } catch (err) {
-        setError('Failed to fetch schema metadata for Query Builder.');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSchema();
-  }, []);
+    const tables = schema?.tables ?? [];
+    if (tables.some((t) => t.name === primaryTable)) return;
+    handlePrimaryTableChange(tables[0]?.name ?? '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schema]);
 
   // Reset all downstream state when primary table changes
   const handlePrimaryTableChange = (tableName: string) => {
@@ -690,7 +681,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
                       aria-label="Filter Column"
                       value={`${filter.table}.${filter.column}`}
                       onChange={(e) => {
-                        const [t, c] = e.target.value.split('.');
+                        const [t, c] = splitColumnRef(e.target.value);
                         updateFilter(filter.id, { table: t, column: c });
                       }}
                     >
@@ -760,7 +751,7 @@ export default function QueryBuilder({ onClose, onRunViaAi, onExecuteDirectSql }
                     if (e.target.value === 'NONE') {
                       setOrderBy(null);
                     } else {
-                      const [t, c] = e.target.value.split('.');
+                      const [t, c] = splitColumnRef(e.target.value);
                       setOrderBy({ table: t, column: c, direction: orderBy?.direction || 'ASC' });
                     }
                   }}

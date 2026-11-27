@@ -1,25 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { getVisualizeSchema, getDatabaseConfig, handleApiError } from '../api/client';
+import { useEffect, useMemo } from 'react';
+import { handleApiError } from '../api/client';
+import { useConnections } from '../context/ConnectionContext';
+import { useVisualizeSchema } from './useVisualizeSchema';
 
 const CACHE_KEY = 'nl2sql_schema_graph_cache';
 
 interface SchemaCache {
-  dbUrl: string;
+  connectionId: string;
   schema: any;
 }
 
-function saveSchemaCache(dbUrl: string, schema: any) {
+function saveSchemaCache(connectionId: string, schema: any) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ dbUrl, schema }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ connectionId, schema }));
   } catch {
     // quota exceeded or private mode — ignore silently
   }
 }
 
-function loadSchemaCache(): SchemaCache | null {
+function loadSchemaCache(connectionId: string | null): SchemaCache | null {
+  if (!connectionId) return null;
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const cache = raw ? (JSON.parse(raw) as SchemaCache) : null;
+    return cache?.connectionId === connectionId && cache.schema?.tables ? cache : null;
   } catch {
     return null;
   }
@@ -35,67 +39,38 @@ export interface UseSchemaGraphDataResult {
 
 /**
  * Shared schema-graph data source for both the 2D (@xyflow/react) and 3D
- * (react-three-fiber) renderers, so they never drift: same fetch, same
- * timeout-retry, same localStorage stale-cache fallback. Renderers own their
- * own node/edge layout — this hook only owns `schema` + status.
+ * (react-three-fiber) renderers, so they never drift. Backed by the same
+ * connection-keyed query as the visual builder (`useVisualizeSchema`), so a
+ * connection switch or schema sync redraws the graph. If loading fails, the
+ * last graph loaded FOR THE SAME CONNECTION is shown with a stale warning —
+ * never another connection's tables.
  */
 export function useSchemaGraphData(): UseSchemaGraphDataResult {
-  const [schema, setSchema] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [staleWarning, setStaleWarning] = useState<string | null>(null);
-  const currentDbUrl = useRef<string | null>(null);
-
-  const fetchSchema = useCallback(async (retryCount = 0) => {
-    setLoading(true);
-    setError(null);
-    setStaleWarning(null);
-
-    let dbUrl = '';
-    try {
-      const dbConfig = await getDatabaseConfig();
-      dbUrl = dbConfig.database_url || '';
-      currentDbUrl.current = dbUrl;
-    } catch {
-      // If we can't get DB config, proceed without caching logic
-    }
-
-    try {
-      const fetched = await getVisualizeSchema();
-      if (!fetched || !fetched.tables) {
-        throw new Error('Invalid schema format received.');
-      }
-      if (dbUrl) saveSchemaCache(dbUrl, fetched);
-      setSchema(fetched);
-    } catch (err: any) {
-      console.error(err);
-
-      const isTimeout =
-        err?.code === 'ECONNABORTED' || err?.message?.toLowerCase().includes('timeout');
-      if (isTimeout && retryCount < 1) {
-        console.log('Schema graph timed out, retrying…');
-        return fetchSchema(retryCount + 1);
-      }
-
-      const cache = loadSchemaCache();
-      if (cache?.schema?.tables && dbUrl && cache.dbUrl === dbUrl) {
-        setSchema(cache.schema);
-        setStaleWarning('Unable to load the latest schema — showing previously loaded data.');
-        setError(null);
-      } else {
-        const msg = isTimeout
-          ? 'Database is taking too long to respond. Please check your connection and try again.'
-          : handleApiError(err) || 'Failed to load schema.';
-        setError(msg);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { activeConnectionId } = useConnections();
+  const q = useVisualizeSchema();
 
   useEffect(() => {
-    fetchSchema();
-  }, [fetchSchema]);
+    if (q.data?.tables && activeConnectionId) saveSchemaCache(activeConnectionId, q.data);
+  }, [q.data, activeConnectionId]);
 
-  return { schema, loading, error, staleWarning, refetch: () => fetchSchema() };
+  const fallback = useMemo(
+    () => (q.isError && !q.data ? loadSchemaCache(activeConnectionId) : null),
+    [q.isError, q.data, activeConnectionId],
+  );
+
+  const err = q.error as { code?: string; message?: string } | null;
+  const isTimeout = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message ?? '');
+
+  return {
+    schema: q.data ?? fallback?.schema ?? null,
+    loading: q.isLoading,
+    error:
+      q.isError && !fallback
+        ? isTimeout
+          ? 'Database is taking too long to respond. Please check your connection and try again.'
+          : handleApiError(q.error) || 'Failed to load schema.'
+        : null,
+    staleWarning: fallback ? 'Unable to load the latest schema — showing previously loaded data.' : null,
+    refetch: () => void q.refetch(),
+  };
 }

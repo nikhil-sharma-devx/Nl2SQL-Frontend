@@ -170,6 +170,9 @@ export type AdminSetupStatus = Schemas['AdminSetupStatus'];
 export type ReactivationRequest = Schemas['ReactivationRequestOut'];
 export type ReactivationRequestList = Schemas['ReactivationRequestList'];
 export type ReactivationStatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
+export type AuditEvent = Schemas['AuditEventOut'];
+export type AuditEventList = Schemas['AuditEventList'];
+export type DailyLimit = Schemas['DailyLimitOut'];
 
 // Phase 3 RAG quality configuration (runtime-adjustable feature flags)
 export type RagConfig = Schemas['RagConfigResponse'];
@@ -319,8 +322,9 @@ const toApiError = (error: AxiosError<any>): ApiError => {
 /** Show a central toast for an ApiError (skips 401 — handled by re-auth redirect). */
 const notifyApiError = (err: ApiError): void => {
   if (err.status === 401) return;
+  // A used-up daily allowance is not "slow down": its retry-after is hours.
   const title =
-    err.status === 429
+    err.status === 429 && err.code !== 'DAILY_LIMIT_REACHED'
       ? `Slow down — rate limit hit${err.retryAfter ? `, retry in ${err.retryAfter}s` : ''}`
       : err.message;
   toast({
@@ -554,9 +558,10 @@ export const refreshSchema = async (schemaName = 'public'): Promise<SchemaRefres
   return response.data;
 };
 
-export const getVisualizeSchema = async (schemaName = 'public'): Promise<any> => {
+/** Active connection's tables (all synced schemas). Pass `schemaName` to limit to one. */
+export const getVisualizeSchema = async (schemaName?: string): Promise<any> => {
   const response = await apiClient.get<any>('/schema/visualize', {
-    params: { schema_name: schemaName },
+    params: schemaName ? { schema_name: schemaName } : undefined,
     timeout: 120000, // 2 min — allow extra room for cold-start / pooled DB connections
   });
   return response.data;
@@ -582,13 +587,28 @@ export const getSchemaExplanation = async (
   return response.data;
 };
 
-export const syncSchema = async (schemaName = 'public'): Promise<SchemaSyncResponse> => {
+/**
+ * Sync the active connection's schemas into its catalog.
+ * - `schemas` given: exactly those (others are dropped from the catalog).
+ * - omitted: the schemas already synced, or — first sync — every schema
+ *   that has tables. (Never pass `schema_name=public` by default: databases
+ *   that keep their tables in other schemas would sync "0 tables".)
+ */
+export const syncSchema = async (schemas?: string[]): Promise<SchemaSyncResponse> => {
   const response = await apiClient.post<SchemaSyncResponse>('/schema/sync', null, {
-    params: { schema_name: schemaName },
-    timeout: 120000,
+    params: schemas && schemas.length ? { schemas } : undefined,
+    // FastAPI reads a repeated `schemas=a&schemas=b`, not axios' default `schemas[]=a`.
+    paramsSerializer: { indexes: null },
+    timeout: 180000,
   });
   return response.data;
 };
+
+export type SchemaInfo = Schemas['SchemaInfo'];
+
+/** Schemas in the active connection's database, with table counts and sync state. */
+export const listDatabaseSchemas = async (): Promise<SchemaInfo[]> =>
+  (await apiClient.get<Schemas['SchemaListResponse']>('/schema/schemas', { timeout: 60000 })).data.schemas;
 
 export const setTableDescription = async (
   id: number,
@@ -764,6 +784,18 @@ export const adminGrantAdmin = async (userId: string): Promise<AdminAccount> =>
 export const adminRevokeAdmin = async (userId: string): Promise<void> => {
   await apiClient.delete(`/admin/admins/${userId}`);
 };
+
+/** Admin actions, newest first; `action` filters to one kind. */
+export const adminListAudit = async (action?: string, limit = 50, offset = 0): Promise<AuditEventList> =>
+  (
+    await apiClient.get<AuditEventList>('/admin/audit', {
+      params: { limit, offset, ...(action ? { action } : {}) },
+    })
+  ).data;
+
+/** `null` = use the platform default; 0 = unlimited. */
+export const adminSetDailyLimit = async (userId: string, limit: number | null): Promise<DailyLimit> =>
+  (await apiClient.put<DailyLimit>(`/admin/users/${userId}/limit`, { daily_query_limit: limit })).data;
 
 export const adminListReactivationRequests = async (
   status: ReactivationStatusFilter = 'pending',

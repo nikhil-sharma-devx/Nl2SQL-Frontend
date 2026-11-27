@@ -7,6 +7,11 @@
  * their next request — so on switch we invalidate the schema-related query keys
  * (and drop the schema-graph localStorage cache) to refetch without a refresh.
  *
+ * A newly active connection that has never been synced has an empty catalog,
+ * so after create/select we sync it once (POST /schema/sync reflects the
+ * ACTIVE connection) — otherwise the Schema page shows nothing, or the previous
+ * connection's cached tables, until someone presses Sync.
+ *
  * Mirrors AuthContext's provider/hook shape. Connections are only fetched once
  * the user is authenticated.
  */
@@ -15,8 +20,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createConnection,
   deleteConnection,
+  getSchemaTables,
   listConnections,
   selectConnection,
+  syncSchema,
   testConnection,
   updateConnection,
   type Connection,
@@ -67,6 +74,8 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
     queryClient.invalidateQueries({ queryKey: ['schema-tables'] });
     queryClient.invalidateQueries({ queryKey: ['schemaStatus'] });
     queryClient.invalidateQueries({ queryKey: ['databaseConfig'] });
+    queryClient.invalidateQueries({ queryKey: ['schema-visualize'] });
+    queryClient.invalidateQueries({ queryKey: ['db-schemas'] });
     try {
       localStorage.removeItem(SCHEMA_GRAPH_CACHE_KEY);
     } catch {
@@ -74,9 +83,32 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
     }
   }, [queryClient]);
 
+  /**
+   * Sync the (now) active connection's catalog if it has never been synced.
+   * Failures surface through the API client's error toast; the connection
+   * switch itself has already succeeded, so they're not rethrown.
+   */
+  const syncActiveIfNeverSynced = useCallback(async () => {
+    try {
+      const catalog = await getSchemaTables();
+      if (!catalog.last_synced_at && catalog.tables.length === 0) {
+        await syncSchema();
+      }
+    } catch {
+      // toast already shown by the API client
+    } finally {
+      invalidateConnectionScoped();
+    }
+  }, [invalidateConnectionScoped]);
+
   const createMut = useMutation({
     mutationFn: (body: ConnectionCreate) => createConnection(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['connections'] }),
+    // The first personal connection becomes the active one server-side, so
+    // everything connection-scoped must refetch (and the new DB get synced).
+    onSuccess: (conn) => {
+      invalidateConnectionScoped();
+      if (conn.is_default) void syncActiveIfNeverSynced();
+    },
   });
 
   const updateMut = useMutation({
@@ -92,7 +124,10 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
 
   const selectMut = useMutation({
     mutationFn: (id: string) => selectConnection(id),
-    onSuccess: () => invalidateConnectionScoped(),
+    onSuccess: () => {
+      invalidateConnectionScoped();
+      void syncActiveIfNeverSynced();
+    },
   });
 
   const create = useCallback((body: ConnectionCreate) => createMut.mutateAsync(body), [createMut]);

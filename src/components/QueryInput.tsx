@@ -4,7 +4,7 @@ import { Send, AlertCircle, CornerDownLeft, Zap, SlidersHorizontal, Network, Squ
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { springLift } from '@/motion/variants';
-import { getVisualizeSchema } from '../api/client';
+import { useVisualizeSchema } from '../hooks/useVisualizeSchema';
 import { getSuggestions } from '../utils/autocomplete';
 import DatabaseSelector from './DatabaseSelector';
 
@@ -50,7 +50,8 @@ const QueryInput = ({
   dialect,
   onDialectChange,
 }: QueryInputProps) => {
-  const [schema, setSchema] = useState<any>(null);
+  // Autocomplete source: the active connection's tables (reloads on switch/sync).
+  const schema = useVisualizeSchema().data ?? null;
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
@@ -65,17 +66,6 @@ const QueryInput = ({
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [question]);
 
-  useEffect(() => {
-    const fetchSchema = async () => {
-      try {
-        const schemaData = await getVisualizeSchema();
-        setSchema(schemaData);
-      } catch (e) {
-        console.error('Failed to load schema for autocomplete:', e);
-      }
-    };
-    fetchSchema();
-  }, []);
 
   // Close suggestions overlay when clicking outside
   useEffect(() => {

@@ -568,6 +568,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/schema/schemas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Schemas in the active connection's database (to choose what to sync) */
+        get: operations["list_schemas_api_v1_schema_schemas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schema/sync": {
         parameters: {
             query?: never;
@@ -577,7 +594,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reflect the user's live DB into the catalog and re-embed */
+        /**
+         * Reflect the active connection's live DB into the catalog and re-embed
+         * @description Pass `schemas` (repeatable) to sync exactly those schemas; reflected tables from unlisted schemas are dropped. Without it, re-syncs the schemas already in the catalog, or on the first sync every schema that has tables. `schema_name` syncs a single schema (legacy).
+         */
         post: operations["sync_schema_api_v1_schema_sync_post"];
         delete?: never;
         options?: never;
@@ -635,8 +655,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Refresh schema from live database (legacy global path)
-         * @description Reflects the current schema tables from the active database connection and re-ingests them into the vector store. Prefer POST /schema/sync, which writes to the per-user catalog.
+         * Refresh schema from the active connection (alias of POST /schema/sync)
+         * @description Kept for older clients. Reflects the ACTIVE connection's live database into that connection's catalog, exactly like POST /schema/sync. It used to re-ingest the server's default database globally, which showed the default tables no matter which connection was selected.
          */
         post: operations["refresh_schema_api_v1_schema_refresh_post"];
         delete?: never;
@@ -654,7 +674,7 @@ export interface paths {
         };
         /**
          * Get schema visualization data
-         * @description Returns the full schema structure including tables, columns, and foreign keys for graph rendering.
+         * @description Tables, columns and foreign keys of the ACTIVE connection for the schema graph and visual query builder. Served from the synced catalog (every synced schema), so it matches what the AI sees; before the first sync it reads the live database's schemas instead. Each table's `name` is how to write it in SQL (`orders` in public, `sales.orders` elsewhere); `foreign_key` values use the same form plus `.column`. `schema_name` limits the result to one schema.
          */
         get: operations["visualize_schema_api_v1_schema_visualize_get"];
         put?: never;
@@ -718,7 +738,7 @@ export interface paths {
         };
         /**
          * Get current database configuration
-         * @description Returns the currently active target database connection string and available databases.
+         * @description Admins only. Returns the platform's target database connection string (masked) and available databases.
          */
         get: operations["get_database_config_api_v1_config_database_get"];
         /**
@@ -2919,6 +2939,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{user_id}/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set an account's daily AI-query limit */
+        put: operations["set_daily_limit_api_v1_admin_users__user_id__limit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin actions, newest first */
+        get: operations["list_audit_events_api_v1_admin_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3183,6 +3237,11 @@ export interface components {
             /** Is Owner */
             is_owner: boolean;
             /**
+             * Daily Query Limit
+             * @description own daily AI-query cap; null = platform default
+             */
+            daily_query_limit: number | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -3228,6 +3287,42 @@ export interface components {
             avg_response_time_ms: number;
             /** Period Days */
             period_days: number;
+        };
+        /** AuditEventList */
+        AuditEventList: {
+            /** Items */
+            items: components["schemas"]["AuditEventOut"][];
+            /** Total */
+            total: number;
+            /**
+             * Actions
+             * @description every action that can appear, for filtering
+             */
+            actions: string[];
+        };
+        /** AuditEventOut */
+        AuditEventOut: {
+            /** Id */
+            id: string;
+            /** Actor Email */
+            actor_email: string;
+            /** Action */
+            action: string;
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id: string | null;
+            /** Target Label */
+            target_label: string | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** AuthSessionsListResponse */
         AuthSessionsListResponse: {
@@ -3511,6 +3606,28 @@ export interface components {
             name?: string | null;
             /** Database Url */
             database_url?: string | null;
+        };
+        /** DailyLimitOut */
+        DailyLimitOut: {
+            /** User Id */
+            user_id: string;
+            /** Daily Query Limit */
+            daily_query_limit: number | null;
+            /**
+             * Effective Limit
+             * @description what applies now; null = unlimited
+             */
+            effective_limit: number | null;
+            /** Queries Today */
+            queries_today: number;
+        };
+        /** DailyLimitUpdate */
+        DailyLimitUpdate: {
+            /**
+             * Daily Query Limit
+             * @description queries per UTC day; 0 = unlimited; null = use the platform default
+             */
+            daily_query_limit: number | null;
         };
         /** DashboardCreate */
         DashboardCreate: {
@@ -5363,6 +5480,26 @@ export interface components {
              */
             llm_generated: boolean;
         };
+        /** SchemaInfo */
+        SchemaInfo: {
+            /** Name */
+            name: string;
+            /**
+             * Table Count
+             * @description tables, views and other queryable relations
+             */
+            table_count: number;
+            /**
+             * Synced
+             * @description currently in this connection's catalog
+             */
+            synced: boolean;
+        };
+        /** SchemaListResponse */
+        SchemaListResponse: {
+            /** Schemas */
+            schemas: components["schemas"]["SchemaInfo"][];
+        };
         /**
          * SchemaRefreshResponse
          * @description Response after refreshing schema from the live database.
@@ -5792,6 +5929,13 @@ export interface components {
             est_cost_usd: number;
             /** Period */
             period: string;
+            /**
+             * Queries Today
+             * @default 0
+             */
+            queries_today: number;
+            /** Daily Limit */
+            daily_limit?: number | null;
         };
         /**
          * UserCreate
@@ -6967,10 +7111,31 @@ export interface operations {
             };
         };
     };
+    list_schemas_api_v1_schema_schemas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaListResponse"];
+                };
+            };
+        };
+    };
     sync_schema_api_v1_schema_sync_post: {
         parameters: {
             query?: {
-                schema_name?: string;
+                schema_name?: string | null;
+                schemas?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -7056,7 +7221,8 @@ export interface operations {
     refresh_schema_api_v1_schema_refresh_post: {
         parameters: {
             query?: {
-                schema_name?: string;
+                schema_name?: string | null;
+                schemas?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -7087,7 +7253,7 @@ export interface operations {
     visualize_schema_api_v1_schema_visualize_get: {
         parameters: {
             query?: {
-                schema_name?: string;
+                schema_name?: string | null;
             };
             header?: never;
             path?: never;
@@ -12135,6 +12301,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_daily_limit_api_v1_admin_users__user_id__limit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyLimitUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyLimitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_audit_events_api_v1_admin_audit_get: {
+        parameters: {
+            query?: {
+                action?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventList"];
+                };
             };
             /** @description Validation Error */
             422: {
